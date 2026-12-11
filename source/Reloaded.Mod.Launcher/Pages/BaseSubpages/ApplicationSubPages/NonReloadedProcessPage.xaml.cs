@@ -19,8 +19,16 @@ public partial class NonReloadedProcessPage : ApplicationSubPage
         {
             var process = ViewModel.ApplicationViewModel.SelectedProcess;
             if (process == null || process.HasExited) return;
-            using var injector = new ApplicationInjector(process);
-            if (LoaderInitializationDialog.Run((token, progress) => injector.Inject(token, progress), stopsApplication: false))
+            // The injector lives inside the operation: if the user stops waiting, it is disposed only after the
+            // native injection call returns.
+            bool Inject(CancellationToken token, IProgress<LoaderInitializationProgress> progress)
+            {
+                using var injector = new ApplicationInjector(process);
+                injector.Inject(token, progress);
+                return true;
+            }
+
+            if (LoaderInitializationDialog.Run((token, progress) => Inject(token, progress), stopsApplication: false))
                 ViewModel.ApplicationViewModel.ChangeApplicationPage(Lib.Models.Model.Pages.ApplicationSubPage.ReloadedProcess);
         }
         catch (Exception error) { Errors.HandleException(error); }

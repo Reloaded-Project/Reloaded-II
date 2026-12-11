@@ -127,6 +127,17 @@ void report_failure(const char* message, const char* title)
 {
 	std::cerr << message << std::endl;
 
+	// Messages are UTF-8: paths in them come from the UTF-8 config via codecvt_utf8_utf16.
+	std::wstring text;
+	const int required = MultiByteToWideChar(CP_UTF8, 0, message, -1, nullptr, 0);
+	if (required > 1)
+	{
+		text.resize(required);
+		MultiByteToWideChar(CP_UTF8, 0, message, -1, &text[0], required);
+		text.resize(static_cast<size_t>(required - 1));
+	}
+	std::wstring wideTitle(title, title + strlen(title)); // Titles are ASCII literals.
+
 	constexpr DWORD allocationSize = 4096;
 	constexpr size_t isInitializedOffset = 4, protocolVersionOffset = 8, statusOffset = 12;
 	constexpr size_t failureLengthOffset = 16, failureTextOffset = 32, maximumFailureCharacters = 512;
@@ -140,21 +151,12 @@ void report_failure(const char* message, const char* title)
 		if (view != nullptr)
 		{
 			// A zero length makes the launcher show its generic failure text.
-			std::wstring text;
-			const int required = MultiByteToWideChar(CP_ACP, 0, message, -1, nullptr, 0);
-			if (required > 1)
-			{
-				text.resize(required);
-				MultiByteToWideChar(CP_ACP, 0, message, -1, &text[0], required);
-				const size_t characters = static_cast<size_t>(required - 1);
-				text.resize(characters < maximumFailureCharacters ? characters : maximumFailureCharacters);
-			}
-			const int length = static_cast<int>(text.size());
+			const size_t length = text.size() < maximumFailureCharacters ? text.size() : maximumFailureCharacters;
 
 			// Same order as the managed writer: text, then length, then status.
 			*reinterpret_cast<int*>(view + isInitializedOffset) = 0;
 			memcpy(view + failureTextOffset, text.c_str(), length * sizeof(wchar_t));
-			*reinterpret_cast<int*>(view + failureLengthOffset) = length;
+			*reinterpret_cast<int*>(view + failureLengthOffset) = static_cast<int>(length);
 			*reinterpret_cast<int*>(view + protocolVersionOffset) = protocolVersion;
 			MemoryBarrier();
 			*reinterpret_cast<volatile int*>(view + statusOffset) = statusFailed;
@@ -165,7 +167,7 @@ void report_failure(const char* message, const char* title)
 		failureStatusMappedFileHandle = mapping;
 	}
 
-	MessageBoxA(nullptr, message, title, MB_OK);
+	MessageBoxW(nullptr, text.c_str(), wideTitle.c_str(), MB_OK);
 }
 
 /**

@@ -8,7 +8,9 @@ public partial class LoaderInitializationDialog : ReloadedWindow
 {
     private readonly Action<CancellationToken, IProgress<LoaderInitializationProgress>> _operation;
     private readonly CancellationTokenSource _cancellation = new();
+    private readonly bool _stopsApplication;
     private bool _started;
+    private bool _abandoned;
     private bool _finished;
     private bool _succeeded;
     private Exception? _error;
@@ -17,6 +19,7 @@ public partial class LoaderInitializationDialog : ReloadedWindow
     {
         InitializeComponent();
         _operation = operation;
+        _stopsApplication = stopsApplication;
         var model = (ThemeWindowViewModel)DataContext;
         model.MinimizeButtonVisibility = Visibility.Collapsed;
         model.MaximizeButtonVisibility = Visibility.Collapsed;
@@ -31,13 +34,9 @@ public partial class LoaderInitializationDialog : ReloadedWindow
     {
         var dialog = new LoaderInitializationDialog(operation, stopsApplication);
         if (Application.Current.MainWindow is { IsVisible: true } owner) dialog.Owner = owner;
-        try
-        {
-            dialog.ShowDialog();
-            if (dialog._error != null) ExceptionDispatchInfo.Capture(dialog._error).Throw();
-            return dialog._succeeded;
-        }
-        finally { dialog._cancellation.Dispose(); }
+        dialog.ShowDialog();
+        if (dialog._error != null) ExceptionDispatchInfo.Capture(dialog._error).Throw();
+        return dialog._succeeded;
     }
 
     /// <summary>Starts a new application, stopping that application if initialization is cancelled.</summary>
@@ -53,7 +52,7 @@ public partial class LoaderInitializationDialog : ReloadedWindow
         _started = true;
         var progress = new Progress<LoaderInitializationProgress>(value =>
         {
-            if (_finished) return;
+            if (_finished || _abandoned) return;
             Elapsed.Text = string.Format(CultureInfo.CurrentCulture, (string)FindResource("LoaderElapsedFormat"), value.Elapsed.TotalSeconds);
             if (value.IsTakingLonger)
             {
@@ -67,16 +66,30 @@ public partial class LoaderInitializationDialog : ReloadedWindow
             _succeeded = true;
         }
         catch (OperationCanceledException) when (_cancellation.IsCancellationRequested) { }
-        catch (Exception error) { _error = error; }
-        finally { _finished = true; Close(); }
+        catch (Exception error) { if (!_abandoned) _error = error; }
+        finally
+        {
+            _finished = true;
+            if (!_abandoned) Close();
+            _cancellation.Dispose();
+        }
     }
 
     private void OnClosing(object? sender, CancelEventArgs args)
     {
-        if (_finished) return;
+        if (_finished || _abandoned) return;
+        _cancellation.Cancel();
+        if (!_stopsApplication)
+        {
+            // Attaching to a running process: stop waiting right away. The injection call can stay blocked
+            // (for example behind the bootstrapper's own error box), so let it finish in the background.
+            _abandoned = true;
+            return;
+        }
+
+        // Launching: cancellation terminates the new process, which also unblocks injection; close once that is done.
         args.Cancel = true;
         StopButton.IsEnabled = false;
-        _cancellation.Cancel();
     }
 
     private void Stop_Click(object sender, RoutedEventArgs args) => Close();
