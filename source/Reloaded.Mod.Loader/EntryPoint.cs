@@ -25,6 +25,10 @@ public static class EntryPoint
     private static ProcessExitHook _exitHook;
     private static ProcessCrashHook _crashHook;
     private static EntryPointParameters _parameters;
+    private static readonly object _initializationGate = new();
+    private static bool _setupCompleted;
+    private static bool _initializationFailed;
+    private static string _initializationFailureMessage;
 
     private static Logger Logger => _loader?.Logger;
 
@@ -40,8 +44,10 @@ public static class EntryPoint
     public static unsafe int Initialize(IntPtr argument, int argSize)
     {
         _reloadedMappedFile = new ReloadedMappedFile(_process.Id);
-        SetupLoader((EntryPointParameters*)argument);
-        _reloadedMappedFile.SetInitialized(true);
+        _reloadedMappedFile.BeginInitialization();
+        if (!SetupLoader((EntryPointParameters*)argument))
+            return 0;
+        CompleteInitialization(setupCompleted: true);
         
         // Force full GC. including LOH. Justification is most mods idle most of the time, so it may take long until Gen 2.
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;
@@ -53,7 +59,7 @@ public static class EntryPoint
         return 0; // Server is no longer part of mod loader, return 0 port.
     }
 
-    private static unsafe void SetupLoader(EntryPointParameters* parameters)
+    private static unsafe bool SetupLoader(EntryPointParameters* parameters)
     {
         try
         {
@@ -77,10 +83,12 @@ public static class EntryPoint
             }
             
             SetupLoader2(parameters);
+            return true;
         }
         catch (Exception ex)
         {
-            HandleLoadError(ex);
+            HandleInitializationError(ex);
+            return false;
         }
     }
 
@@ -178,11 +186,49 @@ public static class EntryPoint
             _delayInjector = new DelayInjector(hooks, () =>
             {
                 Logger?.LogWriteLineAsync($"Loading via Delayed Injection (DRM Workaround)", Logger.ColorInformation);
-                _loader.LoadForCurrentProcess();
+                try
+                {
+                    _loader.LoadForCurrentProcess();
+                    CompleteInitialization(setupCompleted: false);
+                }
+                catch (Exception ex)
+                {
+                    HandleInitializationError(ex);
+                }
             }, _loader.Logger);
         }
     }
         
+    private static void CompleteInitialization(bool setupCompleted)
+    {
+        lock (_initializationGate)
+        {
+            _setupCompleted |= setupCompleted;
+            if (!_setupCompleted) return;
+            // Publishing can itself trigger a deferred callback on this thread. Recheck the
+            // outcome after writing so a reentrant completion/failure cannot be overwritten.
+            LoaderInitializationStatus CurrentStatus() => _initializationFailed ? LoaderInitializationStatus.Failed
+                : _loader.IsLoaded ? LoaderInitializationStatus.Ready : LoaderInitializationStatus.Deferred;
+            while (true)
+            {
+                var status = CurrentStatus();
+                _reloadedMappedFile.SetInitializationStatus(status, _initializationFailureMessage);
+                if (status == CurrentStatus()) return;
+            }
+        }
+    }
+
+    private static void HandleInitializationError(Exception error)
+    {
+        lock (_initializationGate)
+        {
+            _initializationFailed = true;
+            _initializationFailureMessage = error.GetBaseException().Message;
+            _reloadedMappedFile.SetInitializationStatus(LoaderInitializationStatus.Failed, _initializationFailureMessage);
+        }
+        HandleLoadError(error);
+    }
+
     private static void SaveAndFlushLog()
     {
         Logger?.LogWriteLineAsync("ExitProcess Hook: Log End");

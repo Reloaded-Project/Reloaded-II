@@ -41,18 +41,22 @@ public class ApplicationLauncher
     /// <summary>
     /// Starts the application, injecting Reloaded into it.
     /// </summary>
-    public void Start(bool inject = true)
+    public void Start(bool inject = true) => Start(inject, CancellationToken.None);
+
+    /// <summary>Starts a suspended application. Failure or cancellation stops this newly created process.</summary>
+    public void Start(bool inject, CancellationToken cancellationToken, IProgress<LoaderInitializationProgress>? progress = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // Start up the process
-        Native.STARTUPINFO startupInfo                  = new Native.STARTUPINFO();
-        Native.SECURITY_ATTRIBUTES lpProcessAttributes  = new Native.SECURITY_ATTRIBUTES();
-        Native.SECURITY_ATTRIBUTES lpThreadAttributes   = new Native.SECURITY_ATTRIBUTES();
+        Native.STARTUPINFO startupInfo                  = new Native.STARTUPINFO { cb = (uint)Marshal.SizeOf<Native.STARTUPINFO>() };
+        Native.SECURITY_ATTRIBUTES lpProcessAttributes  = new Native.SECURITY_ATTRIBUTES { nLength = Marshal.SizeOf<Native.SECURITY_ATTRIBUTES>() };
+        Native.SECURITY_ATTRIBUTES lpThreadAttributes   = new Native.SECURITY_ATTRIBUTES { nLength = Marshal.SizeOf<Native.SECURITY_ATTRIBUTES>() };
         Native.PROCESS_INFORMATION processInformation   = new Native.PROCESS_INFORMATION();
 
         if (_arguments == null)
             _arguments = "";
 
-        bool success = Native.CreateProcessW(null, $"\"{_location}\" {_arguments}", ref lpProcessAttributes,
+        bool success = Native.CreateProcessW(null, new StringBuilder($"\"{_location}\" {_arguments}"), ref lpProcessAttributes,
             ref lpThreadAttributes, false, Native.ProcessCreationFlags.CREATE_SUSPENDED,
             IntPtr.Zero, _workingDirectory, ref startupInfo, ref processInformation);
 
@@ -62,35 +66,64 @@ public class ApplicationLauncher
             throw new ArgumentException($"{Resources.ErrorFailedToStartProcess.Get()} {windowsErrorMessage}");
         }
 
-        // DLL Injection
-        var process         = Process.GetProcessById((int) processInformation.dwProcessId);
-        using var injector  = new ApplicationInjector(process);
-
-        if (inject)
+        using var processHandle = new Microsoft.Win32.SafeHandles.SafeProcessHandle(processInformation.hProcess, true);
+        using var threadHandle = new Microsoft.Win32.SafeHandles.SafeWaitHandle(processInformation.hThread, true);
+        try
         {
-            try
+            // Cancellation can also unblock a native injection call by stopping only the process we created.
+            var launchState = 0; // 0 waiting, 1 committed to resume, 2 cancelled
+            using var cancellation = cancellationToken.Register(() =>
             {
-                injector.Inject();
-            }
-            catch (Exception)
+                if (Interlocked.CompareExchange(ref launchState, 2, 0) == 0)
+                    Native.TerminateProcess(processHandle, 1);
+            });
+            if (inject)
             {
-                Native.ResumeThread(processInformation.hThread);
-                throw;
+                using var process = Process.GetProcessById((int)processInformation.dwProcessId);
+                using var injector = new ApplicationInjector(process);
+                injector.Inject(cancellationToken, progress);
             }
+            cancellationToken.ThrowIfCancellationRequested();
+            if (Interlocked.CompareExchange(ref launchState, 1, 0) != 0)
+                throw new OperationCanceledException(cancellationToken);
+            if (Native.ResumeThread(threadHandle) == uint.MaxValue)
+                throw new Win32Exception(Marshal.GetLastWin32Error());
         }
-
-        Native.ResumeThread(processInformation.hThread);
+        catch (Exception error)
+        {
+            // Never release a partially initialized application because an error was acknowledged.
+            if (Native.WaitForSingleObject(processHandle, 0) != 0 && !Native.TerminateProcess(processHandle, 1))
+            {
+                var stopError = Marshal.GetLastWin32Error();
+                // A cancellation callback may already have initiated asynchronous termination.
+                // Windows can reject a second TerminateProcess before the process is signalled.
+                if (Native.WaitForSingleObject(processHandle, 5000) != 0)
+                    throw new AggregateException("Failed to stop the application after launch failed.", error, new Win32Exception(stopError));
+            }
+            Native.WaitForSingleObject(processHandle, 5000);
+            if (cancellationToken.IsCancellationRequested && error is not OperationCanceledException)
+                throw new OperationCanceledException("Application launch cancelled.", error, cancellationToken);
+            throw;
+        }
     }
 
     #region Native Imports
     private class Native
     {
-        [DllImport("kernel32.dll")]
-        public static extern uint ResumeThread(IntPtr hThread);
+        [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true, CallingConvention = CallingConvention.Winapi)]
+        public static extern uint ResumeThread(Microsoft.Win32.SafeHandles.SafeWaitHandle hThread);
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        public static extern bool CreateProcessW([MarshalAs(UnmanagedType.LPWStr)] string? lpApplicationName, [MarshalAs(UnmanagedType.LPWStr)] string lpCommandLine,
-            ref SECURITY_ATTRIBUTES lpProcessAttributes, ref SECURITY_ATTRIBUTES lpThreadAttributes, bool bInheritHandles, ProcessCreationFlags dwCreationFlags, IntPtr lpEnvironment,
+        [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true, CallingConvention = CallingConvention.Winapi)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool TerminateProcess(Microsoft.Win32.SafeHandles.SafeProcessHandle process, uint exitCode);
+
+        [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true, CallingConvention = CallingConvention.Winapi)]
+        public static extern uint WaitForSingleObject(Microsoft.Win32.SafeHandles.SafeProcessHandle process, uint milliseconds);
+
+        [DllImport("kernel32.dll", ExactSpelling = true, CharSet = CharSet.Unicode, SetLastError = true, CallingConvention = CallingConvention.Winapi)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        public static extern bool CreateProcessW([MarshalAs(UnmanagedType.LPWStr)] string? lpApplicationName, [In, Out] StringBuilder lpCommandLine,
+            ref SECURITY_ATTRIBUTES lpProcessAttributes, ref SECURITY_ATTRIBUTES lpThreadAttributes, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandles, ProcessCreationFlags dwCreationFlags, IntPtr lpEnvironment,
             [MarshalAs(UnmanagedType.LPWStr)] string lpCurrentDirectory,
             ref STARTUPINFO lpStartupInfo, ref PROCESS_INFORMATION lpProcessInformation);
 
@@ -102,6 +135,7 @@ public class ApplicationLauncher
             public int bInheritHandle;
         }
 
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         public struct STARTUPINFO
         {
             public uint cb;

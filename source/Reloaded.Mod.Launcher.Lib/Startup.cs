@@ -183,7 +183,18 @@ public static class Startup
     {
         // Launch the application.
         var launcher = ApplicationLauncher.FromLocationAndArguments(applicationToLaunch, arguments, workingDirectory);
-        launcher.Start(inject);
+        try
+        {
+            if (Actions.LaunchApplicationWithProgress != null)
+                Actions.LaunchApplicationWithProgress(launcher, inject);
+            else
+                launcher.Start(inject);
+        }
+        catch (Exception ex)
+        {
+            // Launched from a shortcut, so there is no window to report to yet. The failed process was already stopped.
+            Errors.HandleException(ex);
+        }
     }
     
     private static void PopulateCommandLineArgs()
