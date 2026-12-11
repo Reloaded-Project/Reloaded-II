@@ -17,11 +17,7 @@ public class ModConfigService : ConfigServiceBase<ModConfig>
     /// <param name="context">Context to which background events should be synchronized.</param>
     public ModConfigService(LoaderConfig config, SynchronizationContext context = null)
     {
-        this.OnAddItem += OnAddItemHandler;
-        this.OnRemoveItem += OnRemoveItemHandler;
-
         Initialize(config.GetModConfigDirectory(), ModConfig.ConfigFileName, GetAllConfigs, context, true);
-        SetItemsById();
     }
 
     /// <summary>
@@ -40,7 +36,7 @@ public class ModConfigService : ConfigServiceBase<ModConfig>
         ForceRefresh();
         
         // Get list of all mods.
-        var allMods = Items.ToArray();
+        var allMods = GetSnapshot();
         var allModIds = new HashSet<string>(allMods.Length);
         foreach (var mod in allMods)
             allModIds.Add(mod.Config.ModId);
@@ -66,21 +62,11 @@ public class ModConfigService : ConfigServiceBase<ModConfig>
         return resolutionResult;
     }
     
-    public override void ForceRefresh()
+    protected override void OnSnapshotApplied(IReadOnlyList<PathTuple<ModConfig>> items)
     {
-        base.ForceRefresh();
-        SetItemsById();
+        ItemsById.Clear();
+        foreach (var item in items) ItemsById[item.Config.ModId] = item;
     }
-
-    private void SetItemsById()
-    {
-        foreach (var item in Items)
-            ItemsById[item.Config.ModId] = item;
-    }
-
-    private void OnRemoveItemHandler(PathTuple<ModConfig> obj) => ItemsById.Remove(obj.Config.ModId);
-
-    private void OnAddItemHandler(PathTuple<ModConfig> obj) => ItemsById[obj.Config.ModId] = obj;
 
     protected override void AddItem(PathTuple<ModConfig> obj)
     {

@@ -20,49 +20,41 @@ public class ModUserConfigService : ConfigServiceBase<ModUserConfig>
     /// <param name="modConfigService">Allows to receive notifications on mods being deleted/created.</param>
     public ModUserConfigService(LoaderConfig config, ModConfigService modConfigService, SynchronizationContext context = null)
     {
-        this.OnAddItem    += OnAddItemHandler;
-        this.OnRemoveItem += OnRemoveItemHandler;
-
         Initialize(config.GetModUserConfigDirectory(), ModUserConfig.ConfigFileName, GetAllConfigs, context, true);
-        SetItemsById();
 
         _modConfigService = modConfigService;
-        modConfigService.OnAddItem    += CreateUserConfigOnNewConfigCreated;
-        CreateConfigsForModsWithoutAny(context);
-    }
-
-    private void SetItemsById()
-    {
-        foreach (var item in Items)
-            ItemsById[item.Config.ModId] = item;
-    }
-
-    private void OnRemoveItemHandler(PathTuple<ModUserConfig> obj)
-    {
-        ItemsById.Remove(obj.Config.ModId);
-    }
-
-    private void OnAddItemHandler(PathTuple<ModUserConfig> obj)
-    {
-        ItemsById[obj.Config.ModId] = obj;
-    }
-
-    private void CreateConfigsForModsWithoutAny(SynchronizationContext context)
-    {
-        void Execute()
+        try
         {
-            foreach (var mod in _modConfigService.Items)
-            {
-                if (ItemsById.ContainsKey(mod.Config.ModId) || File.Exists(ModUserConfig.GetUserConfigPathForMod(mod.Config.ModId))) continue;
-
-                CreateUserConfigOnNewConfigCreated(mod);
-            }
+            modConfigService.OnAddItem += CreateUserConfigOnNewConfigCreated;
+            CreateConfigsForModsWithoutAny();
         }
+        catch { Dispose(); throw; }
+    }
 
-        if (context == null)
-            Execute();
-        else
-            context.Post(Execute);
+    protected override void OnSnapshotApplied(IReadOnlyList<PathTuple<ModUserConfig>> items)
+    {
+        ItemsById.Clear();
+        foreach (var item in items) ItemsById[item.Config.ModId] = item;
+    }
+
+    public override void Dispose()
+    {
+        if (_modConfigService != null) _modConfigService.OnAddItem -= CreateUserConfigOnNewConfigCreated;
+        base.Dispose();
+    }
+
+    private void CreateConfigsForModsWithoutAny()
+    {
+        var knownIds = GetSnapshot().Select(x => x.Config.ModId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var created = false;
+        foreach (var mod in _modConfigService.GetSnapshot())
+        {
+            if (knownIds.Contains(mod.Config.ModId) || File.Exists(ModUserConfig.GetUserConfigPathForMod(mod.Config.ModId, ConfigDirectory))) continue;
+            CreateUserConfigOnNewConfigCreated(mod);
+            created = true;
+        }
+        // Pick up the new files now, so the service is complete when the constructor returns rather than when the watcher fires.
+        if (created) ForceRefresh();
     }
 
     private List<PathTuple<ModUserConfig>> GetAllConfigs() => ModUserConfig.GetAllUserConfigs(base.ConfigDirectory);
