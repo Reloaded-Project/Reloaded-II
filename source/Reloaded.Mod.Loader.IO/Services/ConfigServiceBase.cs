@@ -51,6 +51,8 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
     private const int ChangeQuietPeriodMs = 75;
     private const int MaxChangeDelayMs = 500;
     private long _firstPendingTick;
+    private readonly Dictionary<string, int> _lockedRetries = new(PathComparer);
+    private const int MaxLockedRetries = 5;
 
     /*
         Full refreshes and single file updates can be read concurrently and finish out of order.
@@ -70,18 +72,28 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
     /// <param name="useBigBuffers">True to use large <see cref="FileSystemWatcher"/> buffers.</param>
     public void Initialize(string configDirectory, string itemFileName, Func<List<PathTuple<TConfigType>>> getAllConfigs, SynchronizationContext context = null, bool useBigBuffers = false)
     {
-        if (_getAllConfigs != null) throw new InvalidOperationException("The config service is already initialized.");
-        _context = context ?? _context;
-        ConfigDirectory = configDirectory;
-        ItemFileName = itemFileName;
-        _getAllConfigs = getAllConfigs;
+        lock (_stateGate)
+        {
+            if (_disposed) throw new ObjectDisposedException(GetType().Name);
+            if (_getAllConfigs != null) throw new InvalidOperationException("The config service is already initialized.");
+            _context = context ?? _context;
+            ConfigDirectory = configDirectory;
+            ItemFileName = itemFileName;
+            _getAllConfigs = getAllConfigs;
+        }
         try
         {
-            _changeTimer = new Timer(ProcessPendingChanges, null, Timeout.Infinite, Timeout.Infinite);
-            _watchers.Add(FileSystemWatcherFactory.CreateForConfigs(ConfigDirectory, ItemFileName, false,
-                OnFileChange, OnFileRename, OnWatcherError, useBigBuffers));
-            _watchers.Add(FileSystemWatcherFactory.CreateForConfigs(ConfigDirectory, ItemFileName, true,
-                OnDirectoryChange, OnDirectoryRename, OnWatcherError, useBigBuffers));
+            // Create these under the lock, so a Dispose running at the same time either comes first (and this throws)
+            // or waits and then stops everything created here.
+            lock (_stateGate)
+            {
+                if (_disposed) throw new ObjectDisposedException(GetType().Name);
+                _changeTimer = new Timer(ProcessPendingChanges, null, Timeout.Infinite, Timeout.Infinite);
+                _watchers.Add(FileSystemWatcherFactory.CreateForConfigs(ConfigDirectory, ItemFileName, false,
+                    OnFileChange, OnFileRename, OnWatcherError, useBigBuffers));
+                _watchers.Add(FileSystemWatcherFactory.CreateForConfigs(ConfigDirectory, ItemFileName, true,
+                    OnDirectoryChange, OnDirectoryRename, OnWatcherError, useBigBuffers));
+            }
             RefreshCore();
         }
         catch { Dispose(); throw; }
@@ -105,9 +117,34 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
     private void RefreshCore()
     {
         var sequence = Interlocked.Increment(ref _readSequence);
-        var next = _getAllConfigs();
+        var next = ReadAllConfigs();
         RunOnContext(() => ApplyFullRefresh(next, sequence), wait: true);
     }
+
+    // Reads all configs, leaving out (and reporting) any that are missing required values.
+    private List<PathTuple<TConfigType>> ReadAllConfigs()
+    {
+        var items = _getAllConfigs();
+        items.RemoveAll(item =>
+        {
+            var error = GetConfigError(item.Config);
+            if (error != null) ConfigReadDiagnostics.Report(item.Path, new InvalidDataException(error));
+            return error != null;
+        });
+        return items;
+    }
+
+    /// <summary>
+    /// Returns why a config that was read successfully can't be used (e.g. a required value is missing), or null if it can.
+    /// Such configs are reported and treated like a file that failed to read.
+    /// </summary>
+    protected virtual string GetConfigError(TConfigType config) => null;
+
+    /// <summary>
+    /// Returns true if <paramref name="updated"/> can replace <paramref name="current"/> from the same file without
+    /// changing which configs a full re-read would find (e.g. the mod ID is unchanged). Otherwise everything is re-read.
+    /// </summary>
+    protected virtual bool IsSameEntry(TConfigType current, TConfigType updated) => true;
 
     // Keeps any file updated or deleted after this refresh started, instead of the refresh's older copy.
     private void ApplyFullRefresh(IEnumerable<PathTuple<TConfigType>> incoming, long sequence)
@@ -190,10 +227,23 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
         if (changed)
         {
             if (Items is BatchObservableCollection<PathTuple<TConfigType>> batch) batch.ReplaceAll(next);
-            else Collections.ModifyObservableCollection(Items, next); // Items was replaced with a plain ObservableCollection.
+            else UpdatePlainCollection(next, removed); // Items was replaced with a plain ObservableCollection.
         }
         foreach (var item in removed) OnRemoveItem?.Invoke(item);
         foreach (var item in added) OnAddItem?.Invoke(item);
+    }
+
+    // Updates a plain ObservableCollection item by item, keeping the order of `next`.
+    // The lookups already describe the final list while these notifications are raised.
+    private void UpdatePlainCollection(List<PathTuple<TConfigType>> next, List<PathTuple<TConfigType>> removed)
+    {
+        foreach (var item in removed) Items.Remove(item);
+        // What's left are the kept items, in the same order as at the start of `next`; replace changed ones in place.
+        for (var i = 0; i < next.Count; i++)
+        {
+            if (i >= Items.Count) Items.Add(next[i]);
+            else if (!ReferenceEquals(Items[i], next[i])) Items[i] = next[i];
+        }
     }
 
     protected virtual void AddItem(PathTuple<TConfigType> itemTuple)
@@ -269,38 +319,22 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
             var sequence = Interlocked.Increment(ref _readSequence);
             if (refresh)
             {
-                var next = _getAllConfigs();
-                RunOnContext(() => ApplyFullRefresh(next, sequence));
-            }
-            else if (paths.Length > 0)
-            {
-                var updates = new Dictionary<string, PathTuple<TConfigType>>(PathComparer);
-                foreach (var path in paths)
+                try
                 {
-                    try { updates[path] = new PathTuple<TConfigType>(path, IConfig<TConfigType>.FromPath(path)); }
-                    catch (FileNotFoundException) { updates[path] = null; }
-                    catch (DirectoryNotFoundException) { updates[path] = null; }
-                    catch (Exception error) when (error is JsonException || error is IOException || error is UnauthorizedAccessException)
-                    { ConfigReadDiagnostics.Report(path, error); }
+                    var next = ReadAllConfigs();
+                    RunOnContext(() => ApplyFullRefresh(next, sequence));
+                    return;
                 }
-                RunOnContext(() =>
+                catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
                 {
-                    if (sequence < _lastFullRefreshSequence) { QueueRefresh(); return; }
-                    var next = new Dictionary<string, PathTuple<TConfigType>>(PathComparer);
-                    foreach (var item in Items) next[item.Path] = item;
-                    foreach (var update in updates)
-                    {
-                        if (_pathSequences.TryGetValue(update.Key, out var newer) && newer > sequence)
-                        { QueueRefresh(); continue; }
-                        _pathSequences[update.Key] = sequence;
-                        if (update.Value == null) next.Remove(update.Key);
-                        else next[update.Key] = update.Value;
-                    }
-                    ApplySnapshot(next.Values);
-                    // A full refresh clears the per-file sequence numbers, so they can't grow without limit.
-                    if (_pathSequences.Count > 4096) QueueRefresh();
-                });
+                    // Part of the folder couldn't be listed. Don't treat that as everything being deleted,
+                    // but still remove known configs whose files are gone (e.g. the mod folder that was just deleted).
+                    ConfigReadDiagnostics.Report(ConfigDirectory, error);
+                    paths = paths.Concat(GetSnapshot().Select(x => x.Path).Where(x => !File.Exists(x))).ToArray();
+                }
             }
+            // If the full re-read just failed, don't ask for another one; it would most likely fail again straight away.
+            if (paths.Length > 0) ApplyFileUpdates(paths, sequence, canRefresh: !refresh);
         }
         catch (IOException error) { ConfigReadDiagnostics.Report(ConfigDirectory, error); }
         catch (UnauthorizedAccessException error) { ConfigReadDiagnostics.Report(ConfigDirectory, error); }
@@ -315,13 +349,85 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
         }
     }
 
+    // Re-reads the given config files and applies the result.
+    private void ApplyFileUpdates(string[] paths, long sequence, bool canRefresh)
+    {
+        var updates = new Dictionary<string, PathTuple<TConfigType>>(PathComparer);
+        foreach (var path in paths)
+        {
+            try
+            {
+                var config = IConfig<TConfigType>.FromPath(path);
+                var error = GetConfigError(config);
+                if (error != null) { ConfigReadDiagnostics.Report(path, new InvalidDataException(error)); continue; }
+                updates[path] = new PathTuple<TConfigType>(path, config);
+                lock (_stateGate) _lockedRetries.Remove(path);
+            }
+            catch (FileNotFoundException) { updates[path] = null; }
+            catch (DirectoryNotFoundException) { updates[path] = null; }
+            catch (IOException error) when (IOEx.IsSharingViolation(error))
+            {
+                if (!RetryLockedFile(path)) ConfigReadDiagnostics.Report(path, error);
+            }
+            catch (Exception error) when (error is JsonException || error is IOException || error is UnauthorizedAccessException)
+            { ConfigReadDiagnostics.Report(path, error); }
+        }
+        RunOnContext(() =>
+        {
+            if (sequence < _lastFullRefreshSequence) { QueueRefresh(); return; }
+            var next = new Dictionary<string, PathTuple<TConfigType>>(PathComparer);
+            foreach (var item in Items) next[item.Path] = item;
+            foreach (var update in updates)
+            {
+                if (_pathSequences.TryGetValue(update.Key, out var newer) && newer > sequence)
+                { QueueRefresh(); continue; }
+                var known = ItemsByPath.TryGetValue(update.Key, out var current);
+                if (update.Value == null)
+                {
+                    if (!known) continue;
+                    _pathSequences[update.Key] = sequence;
+                    next.Remove(update.Key);
+                }
+                // Only an edit of a config already in the list is applied directly. A new file, or a changed mod ID,
+                // can change which configs are found (e.g. a config nested inside another mod's folder, or a duplicate
+                // mod ID), so re-read everything to apply the same rules as a full refresh.
+                else if (!known || !IsSameEntry(current.Config, update.Value.Config)) { if (canRefresh) QueueRefresh(); }
+                else
+                {
+                    _pathSequences[update.Key] = sequence;
+                    next[update.Key] = update.Value;
+                }
+            }
+            ApplySnapshot(next.Values);
+            // A full refresh clears the per-file sequence numbers, so they can't grow without limit.
+            if (_pathSequences.Count > 4096) QueueRefresh();
+        });
+    }
+
+    // Another process kept the file locked past the read's retry budget. Read it again a little later (a few times at most),
+    // so its final content is picked up even if no further change event arrives once the lock is released.
+    private bool RetryLockedFile(string path)
+    {
+        lock (_stateGate)
+        {
+            if (_disposed) return true;
+            _lockedRetries.TryGetValue(path, out var attempts);
+            if (attempts >= MaxLockedRetries) { _lockedRetries.Remove(path); return false; }
+            _lockedRetries[path] = attempts + 1;
+            _pendingPaths.Add(path);
+            return true;
+        }
+    }
+
     private bool IsFileInItemFolder(string filePath)
     {
         // Compare with trailing separators so that 'Mod A Extra' doesn't match 'Mod A'.
         var parent = Path.GetDirectoryName(Path.GetDirectoryName(filePath));
-        var prefix = Path.TrimEndingDirectorySeparator(ConfigDirectory) + Path.DirectorySeparatorChar;
-        return parent != null && (parent + Path.DirectorySeparatorChar).StartsWith(prefix, PathComparison);
+        return parent != null && WithSeparator(parent).StartsWith(WithSeparator(ConfigDirectory), PathComparison);
     }
+
+    // A root like 'C:\' already ends in a separator, so only add one when it's missing.
+    private static string WithSeparator(string path) => Path.EndsInDirectorySeparator(path) ? path : path + Path.DirectorySeparatorChar;
 
     /// <summary>
     /// Stops monitoring the config folder. Updates already queued on the synchronization context are discarded.
@@ -337,6 +443,7 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
             _watchers.Clear();
             _pendingPaths.Clear();
             _pathSequences.Clear();
+            _lockedRetries.Clear();
             _refreshPending = false;
         }
         _changeTimer?.Dispose();

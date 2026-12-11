@@ -142,9 +142,126 @@ public class ConfigSnapshotTests : IDisposable
         var service = new SnapshotService(_root, context, Array.Empty<PathTuple<ModConfig>>());
         var events = 0; service.Items.CollectionChanged += (_, _) => events++;
         service.Dispose(); service.Dispose();
+        // An identical service that isn't disposed shows that the same change does produce an update.
+        using var control = new SnapshotService(_root, context, Array.Empty<PathTuple<ModConfig>>());
+        var changed = new[] { Item("new") };
+        service.Next = changed; control.Next = changed;
         var folder = Path.Combine(_root, "new"); Directory.CreateDirectory(folder);
         IConfig<ModConfig>.ToPath(new() { ModId = "new" }, Path.Combine(folder, ModConfig.ConfigFileName));
-        await Task.Delay(150); Assert.Equal(0, events); Assert.Empty(context.Failures);
+        await Until(() => control.GetSnapshot().Length == 1);
+        context.Send(_ => { }, null); // Run anything else already queued on the context.
+        Assert.Equal(0, events); Assert.Empty(service.GetSnapshot()); Assert.Empty(context.Failures);
+    }
+
+    [Fact]
+    public void InitializeAfterDisposeThrowsAndStartsNothing()
+    {
+        var service = new LateService();
+        service.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => service.Start(_root));
+        Assert.Equal(0, service.Reads);
+    }
+
+    [Fact]
+    public void InitializingTwiceThrowsWithoutStoppingTheService()
+    {
+        using var context = new SingleThreadContext();
+        using var service = new SnapshotService(_root, context, new[] { Item("a") });
+        Assert.Throws<InvalidOperationException>(() => service.InitializeAgain(_root));
+        service.Next = new[] { Item("a"), Item("b") };
+        service.ForceRefresh();
+        Assert.Equal(2, service.GetSnapshot().Length);
+    }
+
+    [Fact]
+    public void PlainCollectionKeepsOrderAndReplacesEditedItemInPlace()
+    {
+        using var context = new SingleThreadContext();
+        using var service = new SnapshotService(_root, context, new[] { Item("a"), Item("b"), Item("c") });
+        context.Send(_ => service.Items = new ObservableCollection<PathTuple<ModConfig>>(service.Items), null);
+        var actions = new List<NotifyCollectionChangedAction>();
+        service.Items.CollectionChanged += (_, args) => actions.Add(args.Action);
+        service.Next = new[] { Item("a", "edited"), Item("c"), Item("d") };
+        service.ForceRefresh();
+        context.Send(_ =>
+        {
+            Assert.Equal(new[] { "a", "c", "d" }, service.Items.Select(x => x.Config.ModId));
+            Assert.Equal("edited", service.Items[0].Config.ModName);
+            foreach (var item in service.Items) Assert.Same(item, service.ItemsByPath[item.Path]);
+        }, null);
+        Assert.Equal(new[] { NotifyCollectionChangedAction.Remove, NotifyCollectionChangedAction.Replace, NotifyCollectionChangedAction.Add }, actions);
+    }
+
+    [Fact]
+    public async Task ConfigWithoutModIdIsReportedAndKeepsLookupsConsistent()
+    {
+        var folder = Path.Combine(_root, "mod"); Directory.CreateDirectory(folder);
+        var path = Path.Combine(folder, ModConfig.ConfigFileName);
+        IConfig<ModConfig>.ToPath(new() { ModId = "valid", ModName = "original" }, path);
+        var reported = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnReadFailed(string failed, Exception error)
+        { if (failed == path && error is InvalidDataException) reported.TrySetResult(); }
+        ConfigReadDiagnostics.ReadFailed += OnReadFailed;
+        try
+        {
+            using var context = new SingleThreadContext();
+            using var service = new ModConfigService(new LoaderConfig { ModConfigDirectory = _root }, context);
+            // An edit seen by the watcher is reported, and the last valid config is kept.
+            WriteAtomically(path, "{\"ModId\":null,\"ModName\":\"broken\"}");
+            await reported.Task.WaitAsync(TimeSpan.FromSeconds(8));
+            context.Send(_ =>
+            {
+                Assert.Equal("original", Assert.Single(service.Items).Config.ModName);
+                Assert.Same(service.Items[0], service.ItemsById["valid"]);
+                Assert.Same(service.Items[0], service.ItemsByPath[path]);
+            }, null);
+            // A full refresh leaves it out, like a file that can't be parsed.
+            service.ForceRefresh();
+            context.Send(_ => { Assert.Empty(service.Items); Assert.Empty(service.ItemsById); Assert.Empty(service.ItemsByPath); }, null);
+        }
+        finally { ConfigReadDiagnostics.ReadFailed -= OnReadFailed; }
+    }
+
+    [Fact]
+    public void UserConfigWithoutModIdIsLeftOut()
+    {
+        var users = Path.Combine(_root, "User"); Directory.CreateDirectory(Path.Combine(users, "empty"));
+        File.WriteAllText(Path.Combine(users, "empty", ModUserConfig.ConfigFileName), "{}");
+        var mods = Path.Combine(_root, "Mods"); Directory.CreateDirectory(mods);
+        var config = new LoaderConfig { ModConfigDirectory = mods, ModUserConfigDirectory = users };
+        using var context = new SingleThreadContext();
+        using var modService = new ModConfigService(config, context);
+        using var userService = new ModUserConfigService(config, modService, context);
+        Assert.Empty(userService.GetSnapshot());
+        context.Send(_ => Assert.Empty(userService.ItemsById), null);
+    }
+
+    [Fact]
+    public void FailedUserConfigSaveDoesNotStopOtherMods()
+    {
+        var mods = Path.Combine(_root, "Mods"); var users = Path.Combine(_root, "User");
+        Directory.CreateDirectory(users);
+        foreach (var id in new[] { "first", "second" })
+        {
+            Directory.CreateDirectory(Path.Combine(mods, id));
+            IConfig<ModConfig>.ToPath(new() { ModId = id }, Path.Combine(mods, id, ModConfig.ConfigFileName));
+        }
+        // A file where the first mod's user config folder should be makes saving its user config fail.
+        var blocked = ModUserConfig.GetUserConfigFolderForMod("first", users);
+        File.WriteAllText(blocked, "");
+        var failures = new ConcurrentQueue<string>();
+        void OnReadFailed(string failed, Exception error) { if (failed.StartsWith(users, StringComparison.Ordinal)) failures.Enqueue(failed); }
+        ConfigReadDiagnostics.ReadFailed += OnReadFailed;
+        try
+        {
+            var config = new LoaderConfig { ModConfigDirectory = mods, ModUserConfigDirectory = users };
+            using var context = new SingleThreadContext();
+            using var modService = new ModConfigService(config, context);
+            using var userService = new ModUserConfigService(config, modService, context);
+            Assert.Equal("second", Assert.Single(userService.GetSnapshot()).Config.ModId);
+            Assert.Contains(ModUserConfig.GetUserConfigPathForMod("first", users), failures);
+        }
+        finally { ConfigReadDiagnostics.ReadFailed -= OnReadFailed; }
     }
 
     [Fact]
@@ -205,11 +322,17 @@ public class ConfigSnapshotTests : IDisposable
         var path = Path.Combine(_root, "config.json"); File.WriteAllText(path, "{\"Number\":42}");
         using (var held = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
         using (var readerCancel = new CancellationTokenSource())
-        using (var writerCancel = new CancellationTokenSource(100))
+        using (var writerCancel = new CancellationTokenSource())
         {
             var read = IConfig<TestConfig>.FromPathAsync(path, readerCancel.Token);
             Assert.False(read.IsCompleted);
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => IConfig<TestConfig>.ToPathAsync(new() { Number = 99 }, path, writerCancel.Token));
+            var write = IConfig<TestConfig>.ToPathAsync(new() { Number = 99 }, path, writerCancel.Token);
+            // The temp file is complete once the writer has finished serializing and moves on to replacing the original,
+            // which has to wait for the reader. Cancel only then.
+            await Until(() => Directory.GetFiles(_root).Any(x => x != path && new FileInfo(x).Length > 0), TimeSpan.FromSeconds(5), 5);
+            Assert.False(write.IsCompleted);
+            writerCancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => write);
             readerCancel.Cancel(); await Assert.ThrowsAnyAsync<OperationCanceledException>(() => read);
         }
         Assert.Equal(42, IConfig<TestConfig>.FromPath(path).Number);
@@ -218,10 +341,19 @@ public class ConfigSnapshotTests : IDisposable
         Assert.Single(Directory.GetFiles(_root));
     }
 
-    private static async Task Until(Func<bool> condition)
+    private static Task Until(Func<bool> condition) => Until(condition, TimeSpan.FromSeconds(8), 20);
+    private static async Task Until(Func<bool> condition, TimeSpan timeout, int pollMs)
     {
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(8));
-        while (!condition()) await Task.Delay(20, deadline.Token);
+        using var deadline = new CancellationTokenSource(timeout);
+        while (!condition()) await Task.Delay(pollMs, deadline.Token);
+    }
+
+    // Writes through a temp file and a rename, like a save, so the watcher never sees a half-written file.
+    private static void WriteAtomically(string path, string text)
+    {
+        var temp = path + ".tmp";
+        File.WriteAllText(temp, text);
+        File.Move(temp, path, true);
     }
 
     private sealed class SnapshotService : ConfigServiceBase<ModConfig>
@@ -233,6 +365,13 @@ public class ConfigSnapshotTests : IDisposable
         { Next = items; Initialize(root, ModConfig.ConfigFileName, () => (Read?.Invoke() ?? Volatile.Read(ref Next)).ToList(), context); }
         protected override void OnSnapshotApplied(IReadOnlyList<PathTuple<ModConfig>> items)
         { ById.Clear(); foreach (var item in items) ById[item.Config.ModId] = item; }
+        public void InitializeAgain(string root) => Initialize(root, ModConfig.ConfigFileName, () => new List<PathTuple<ModConfig>>());
+    }
+
+    private sealed class LateService : ConfigServiceBase<ModConfig>
+    {
+        public int Reads;
+        public void Start(string root) => Initialize(root, ModConfig.ConfigFileName, () => { Reads++; return new List<PathTuple<ModConfig>>(); });
     }
 
     internal sealed class SingleThreadContext : SynchronizationContext, IDisposable

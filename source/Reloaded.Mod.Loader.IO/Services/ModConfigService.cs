@@ -73,6 +73,11 @@ public class ModConfigService : ConfigServiceBase<ModConfig>
         }
     }
 
+    protected override string GetConfigError(ModConfig config) => config.ModId == null ? "The mod has no ModId." : null;
+
+    // Full discovery drops mods with a duplicate ID, so an edit that changes the ID needs a full re-read.
+    protected override bool IsSameEntry(ModConfig current, ModConfig updated) => string.Equals(current.ModId, updated.ModId, StringComparison.Ordinal);
+
     protected override void AddItem(PathTuple<ModConfig> obj)
     {
         // Update the subdirectory paths before adding it to the config service collection.

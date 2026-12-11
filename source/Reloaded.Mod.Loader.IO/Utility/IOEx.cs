@@ -51,7 +51,7 @@ public static class IOEx
     private const int SharingRetryBudgetMs = 1000;
 
     // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION on Windows, EAGAIN/EWOULDBLOCK (file lock) on Linux/macOS.
-    private static bool IsSharingViolation(IOException error) =>
+    internal static bool IsSharingViolation(IOException error) =>
         error.HResult == unchecked((int)0x80070020) || error.HResult == unchecked((int)0x80070021) ||
         (RuntimeInformation.IsOSPlatform(OSPlatform.Linux) && error.HResult == 11) ||
         (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && error.HResult == 35);
