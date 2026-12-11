@@ -50,6 +50,7 @@ public class ModConfig : ObservableObject, IConfig<ModConfig>, IModConfig
     /// <summary>
     /// Data stored by plugins. Maps a unique string key to arbitrary data.
     /// </summary>
+    [IgnoreDuringEquals]
     public Dictionary<string, object> PluginData { get; set; } = new Dictionary<string, object>();
 
     public bool IsUniversalMod { get; set; } = false;
@@ -492,6 +493,9 @@ public class ModConfig : ObservableObject, IConfig<ModConfig>, IModConfig
        Overrides
        ---------
     */
+
+    [CustomEqualsInternal]
+    private bool EqualsPluginData(ModConfig other) => PluginDataEquality.Equals(PluginData, other.PluginData);
 
     public override int GetHashCode() => (ModId != null ? ModId.GetHashCode() : 0);
 }
