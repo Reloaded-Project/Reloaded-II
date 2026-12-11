@@ -92,4 +92,24 @@ public class ConfigMetadataEqualityTests
         Collections.ModifyObservableCollection(items, after);
         Assert.Equal(2, events); Assert.Contains(after[4], items); Assert.DoesNotContain(before[4], items);
     }
+
+    [Fact]
+    public void SubdirectoryDisplayPathDoesNotAffectEquality()
+    {
+        // A file reread doesn't know the mod's subfolder until it's published; that alone shouldn't count as a change.
+        var nested = (ModConfig)Read(0, "{}"); nested.ModSubDirs = "group";
+        var reread = (ModConfig)Read(0, "{}");
+        Assert.Equal(nested, reread); Assert.Equal(reread, nested);
+    }
+
+    [Fact]
+    public void LargeMetadataObjectsCompareByValue()
+    {
+        var properties = Enumerable.Range(0, 2000).Select(i => $"\"p{i}\":{i}").ToArray();
+        var a = Read(0, "{" + string.Join(",", properties) + "}");
+        var b = Read(0, "{" + string.Join(",", Enumerable.Reverse(properties)) + "}");
+        Assert.Equal(a, b);
+        var c = Read(0, "{" + string.Join(",", properties.Take(1999).Append("\"p1999\":0")) + "}");
+        Assert.NotEqual(a, c);
+    }
 }

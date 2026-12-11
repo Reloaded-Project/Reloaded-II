@@ -41,10 +41,13 @@ public class ModConfig : ObservableObject, IConfig<ModConfig>, IModConfig
     public List<string> IgnoreRegexes { get; set; } = [@".*\.json"];
     public List<string> IncludeRegexes { get; set; } = [@"\.deps\.json", @"\.runtimeconfig\.json", @"ModConfig\.json"];
 
+    // Derived from the config's path, which PathTuple already compares, so not part of equality.
     [JsonIgnore]
+    [IgnoreDuringEquals]
     public string ModSubDirs { get; set; } = string.Empty;
 
     [JsonIgnore]
+    [IgnoreDuringEquals]
     public string ModDisplayName => ModSubDirs.Length <= 0 ? ModName : $"{ModSubDirs}/{ModName}";
 
     /// <summary>

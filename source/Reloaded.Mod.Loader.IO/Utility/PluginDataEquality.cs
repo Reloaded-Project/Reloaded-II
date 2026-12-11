@@ -34,14 +34,16 @@ internal static class PluginDataEquality
         switch (left.ValueKind)
         {
             case JsonValueKind.Object:
-                var names = new HashSet<string>(StringComparer.Ordinal);
+                // Index the right side once; looking up each name with TryGetProperty would scan it every time.
+                // Treat duplicate property names as a change rather than guessing which one wins.
+                var others = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+                foreach (var property in right.EnumerateObject())
+                    if (!others.TryAdd(property.Name, property.Value)) return false;
                 foreach (var property in left.EnumerateObject())
                 {
-                    // Treat duplicate property names as a change rather than guessing which one wins.
-                    if (!names.Add(property.Name) || !right.TryGetProperty(property.Name, out var value) ||
-                        !JsonEquals(property.Value, value)) return false;
+                    if (!others.Remove(property.Name, out var value) || !JsonEquals(property.Value, value)) return false;
                 }
-                return names.Count == right.EnumerateObject().Count();
+                return others.Count == 0;
             case JsonValueKind.Array:
                 if (left.GetArrayLength() != right.GetArrayLength()) return false;
                 var other = right.EnumerateArray();
