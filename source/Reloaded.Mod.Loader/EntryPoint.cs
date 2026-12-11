@@ -28,6 +28,12 @@ public static class EntryPoint
 
     private static Logger Logger => _loader?.Logger;
 
+    static EntryPoint()
+    {
+        Reloaded.Mod.Loader.IO.ConfigReadDiagnostics.ReadFailed += (path, error) =>
+            Logger?.LogWriteLineAsync($"Could not read configuration '{path}': {error.Message}", Logger.ColorWarning);
+    }
+
     /* For ReadyToRun Feature */
     public static void Main() { } // Dummy for R2R images.
 

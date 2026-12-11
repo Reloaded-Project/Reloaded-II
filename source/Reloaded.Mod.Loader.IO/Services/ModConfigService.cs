@@ -17,11 +17,7 @@ public class ModConfigService : ConfigServiceBase<ModConfig>
     /// <param name="context">Context to which background events should be synchronized.</param>
     public ModConfigService(LoaderConfig config, SynchronizationContext context = null)
     {
-        this.OnAddItem += OnAddItemHandler;
-        this.OnRemoveItem += OnRemoveItemHandler;
-
         Initialize(config.GetModConfigDirectory(), ModConfig.ConfigFileName, GetAllConfigs, context, true);
-        SetItemsById();
     }
 
     /// <summary>
@@ -40,7 +36,7 @@ public class ModConfigService : ConfigServiceBase<ModConfig>
         ForceRefresh();
         
         // Get list of all mods.
-        var allMods = Items.ToArray();
+        var allMods = GetSnapshot();
         var allModIds = new HashSet<string>(allMods.Length);
         foreach (var mod in allMods)
             allModIds.Add(mod.Config.ModId);
@@ -66,21 +62,21 @@ public class ModConfigService : ConfigServiceBase<ModConfig>
         return resolutionResult;
     }
     
-    public override void ForceRefresh()
+    protected override void OnSnapshotApplied(IReadOnlyList<PathTuple<ModConfig>> items)
     {
-        base.ForceRefresh();
-        SetItemsById();
-    }
-
-    private void SetItemsById()
-    {
-        foreach (var item in Items)
+        ItemsById.Clear();
+        foreach (var item in items)
+        {
+            // Configs updated by the file watcher don't go through AddItem, so update their display path here.
+            item.Config.RefreshSubdirectoryPaths(ConfigDirectory, item.Path);
             ItemsById[item.Config.ModId] = item;
+        }
     }
 
-    private void OnRemoveItemHandler(PathTuple<ModConfig> obj) => ItemsById.Remove(obj.Config.ModId);
+    protected override string GetConfigError(ModConfig config) => config.ModId == null ? "The mod has no ModId." : null;
 
-    private void OnAddItemHandler(PathTuple<ModConfig> obj) => ItemsById[obj.Config.ModId] = obj;
+    // Full discovery drops mods with a duplicate ID, so an edit that changes the ID needs a full re-read.
+    protected override bool IsSameEntry(ModConfig current, ModConfig updated) => string.Equals(current.ModId, updated.ModId, StringComparison.Ordinal);
 
     protected override void AddItem(PathTuple<ModConfig> obj)
     {

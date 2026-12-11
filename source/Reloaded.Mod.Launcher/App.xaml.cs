@@ -11,6 +11,8 @@ namespace Reloaded.Mod.Launcher;
 /// </summary>
 public partial class App : Application
 {
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte> _reportedConfigErrors = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Entry point for the application.
     /// </summary>
@@ -31,6 +33,8 @@ public partial class App : Application
         }
         
         SetupResources();
+        Reloaded.Mod.Loader.IO.ConfigReadDiagnostics.ReadFailed += OnConfigReadFailed;
+        Exit += (_, _) => Reloaded.Mod.Loader.IO.ConfigReadDiagnostics.ReadFailed -= OnConfigReadFailed;
 
         // Common Commandline Argument Handler
         var originalMode = Application.Current.ShutdownMode;
@@ -77,6 +81,13 @@ public partial class App : Application
         }
 
         window.ShowDialog();
+    }
+
+    private void OnConfigReadFailed(string path, Exception error)
+    {
+        // Discovery/watchers can encounter the same bad file repeatedly. Show it once per launcher session.
+        if (!_reportedConfigErrors.TryAdd(path, 0)) return;
+        Dispatcher.BeginInvoke(new Action(() => Lib.Static.Errors.HandleException(error, $"Could not read configuration '{path}'.\n")));
     }
 
     private void SetupResources()

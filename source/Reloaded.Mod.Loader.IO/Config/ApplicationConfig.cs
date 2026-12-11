@@ -27,6 +27,7 @@ public class ApplicationConfig : ObservableObject, IApplicationConfig, IConfig<A
     /// <summary>
     /// Data stored by plugins. Maps a unique string key to arbitrary data.
     /// </summary>
+    [IgnoreDuringEquals]
     public Dictionary<string, object> PluginData { get; set; } = new Dictionary<string, object>();
 
     // V3 (Launcher only right now)
@@ -232,6 +233,9 @@ public class ApplicationConfig : ObservableObject, IApplicationConfig, IConfig<A
         EnabledMods ??= EmptyArray<string>.Instance;
         SortedMods ??= EmptyArray<string>.Instance;
     }
+
+    [CustomEqualsInternal]
+    private bool EqualsPluginData(ApplicationConfig other) => PluginDataEquality.Equals(PluginData, other.PluginData);
 
     public override int GetHashCode() => (AppId != null ? AppId.GetHashCode() : 0);
 }

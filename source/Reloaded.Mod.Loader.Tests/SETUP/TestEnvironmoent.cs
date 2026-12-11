@@ -108,6 +108,8 @@ public class TestEnvironmoent : IDisposable
         }
         catch (Exception)
         {
+            UserConfigService?.Dispose();
+            ModConfigService?.Dispose();
             IConfig<LoaderConfig>.ToPath(OriginalConfig, Paths.LoaderConfigPath);
             throw;
         }
@@ -115,6 +117,8 @@ public class TestEnvironmoent : IDisposable
 
     public void Dispose()
     {
+        UserConfigService?.Dispose();
+        ModConfigService?.Dispose();
         IConfig<LoaderConfig>.ToPath(OriginalConfig, Paths.LoaderConfigPath);
     }
 

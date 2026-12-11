@@ -9,6 +9,7 @@ public class ModUserConfig : ObservableObject, IConfig<ModUserConfig>, IModUserC
     /* Class Members */
     public string ModId { get; set; }
 
+    [IgnoreDuringEquals]
     public Dictionary<string, object> PluginData { get; set; }
 
     public bool IsUniversalMod { get; set; }
@@ -53,6 +54,9 @@ public class ModUserConfig : ObservableObject, IConfig<ModUserConfig>, IModUserC
     /// <param name="modId">Id for the mod to get the user config for.</param>
     /// <param name="configDirectory">The directory containing the user configurations.</param>
     public static string GetUserConfigPathForMod(string modId, string configDirectory = null) => Path.Combine(GetUserConfigFolderForMod(modId, configDirectory), ConfigFileName);
+
+    [CustomEqualsInternal]
+    private bool EqualsPluginData(ModUserConfig other) => PluginDataEquality.Equals(PluginData, other.PluginData);
 
     // Reflection-less JSON
     public static JsonTypeInfo<ModUserConfig> GetJsonTypeInfo(out bool supportsSerialize)

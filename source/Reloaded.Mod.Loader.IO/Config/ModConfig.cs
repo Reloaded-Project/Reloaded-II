@@ -41,15 +41,19 @@ public class ModConfig : ObservableObject, IConfig<ModConfig>, IModConfig
     public List<string> IgnoreRegexes { get; set; } = [@".*\.json"];
     public List<string> IncludeRegexes { get; set; } = [@"\.deps\.json", @"\.runtimeconfig\.json", @"ModConfig\.json"];
 
+    // Derived from the config's path, which PathTuple already compares, so not part of equality.
     [JsonIgnore]
+    [IgnoreDuringEquals]
     public string ModSubDirs { get; set; } = string.Empty;
 
     [JsonIgnore]
+    [IgnoreDuringEquals]
     public string ModDisplayName => ModSubDirs.Length <= 0 ? ModName : $"{ModSubDirs}/{ModName}";
 
     /// <summary>
     /// Data stored by plugins. Maps a unique string key to arbitrary data.
     /// </summary>
+    [IgnoreDuringEquals]
     public Dictionary<string, object> PluginData { get; set; } = new Dictionary<string, object>();
 
     public bool IsUniversalMod { get; set; } = false;
@@ -492,6 +496,9 @@ public class ModConfig : ObservableObject, IConfig<ModConfig>, IModConfig
        Overrides
        ---------
     */
+
+    [CustomEqualsInternal]
+    private bool EqualsPluginData(ModConfig other) => PluginDataEquality.Equals(PluginData, other.PluginData);
 
     public override int GetHashCode() => (ModId != null ? ModId.GetHashCode() : 0);
 }
