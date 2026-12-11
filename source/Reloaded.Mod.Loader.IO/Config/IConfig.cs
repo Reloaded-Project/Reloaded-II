@@ -50,45 +50,48 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
     /// Loads a given mod configurations from an absolute file path.
     /// </summary>
     /// <param name="filePath">The absolute file path of the config file.</param>
-    public static TType FromPath(string filePath)
+    public static TType FromPath(string filePath) => FromPath(filePath, default);
+
+    /// <summary>
+    /// Loads a given mod configurations from an absolute file path.
+    /// Opening the file is retried briefly if another process has it locked; invalid JSON throws immediately.
+    /// </summary>
+    /// <param name="filePath">The absolute file path of the config file.</param>
+    /// <param name="token">Token that can be used to cancel the read.</param>
+    public static TType FromPath(string filePath, CancellationToken token)
     {
-        int numAttempts = 0;
-        int sleepTime = 32;
-        while (true)
+        token.ThrowIfCancellationRequested();
+        using var stream = IOEx.OpenFile(filePath, FileMode.Open, FileAccess.Read, token);
+        using var textReader = new StreamReader(stream);
+        var jsonFile = textReader.ReadToEnd();
+        token.ThrowIfCancellationRequested();
+        TType result;
+        try
         {
-            try
-            {
-                using var stream = IOEx.OpenFile(filePath, FileMode.Open, FileAccess.Read);
-                using var textReader = new StreamReader(stream);
-                string jsonFile = textReader.ReadToEnd();
-                var info = GetJsonTypeInfoHelper(out _);
-                var result = info != null ? JsonSerializer.Deserialize(jsonFile, info) 
-                    : JsonSerializer.Deserialize<TType>(jsonFile, _options);
-
-                result.SanitizeConfig();
-                return result;
-            }
-            catch (Exception)
-            {
-                if (numAttempts >= 6)
-                    throw;
-
-                numAttempts++;
-                Thread.Sleep(sleepTime);
-                sleepTime *= 2;
-            }
+            var info = GetJsonTypeInfoHelper(out _);
+            result = info != null ? JsonSerializer.Deserialize(jsonFile, info)
+                : JsonSerializer.Deserialize<TType>(jsonFile, _options);
+            if (result == null) throw new JsonException("Expected a configuration object, received null.");
         }
+        catch (JsonException error)
+        {
+            throw new JsonException($"Failed to read configuration '{filePath}': {error.Message}", error);
+        }
+        token.ThrowIfCancellationRequested();
+        result.SanitizeConfig();
+        return result;
     }
 
     /// <summary>
     /// Loads a given mod configurations from an absolute file path or default if file does not exist.
+    /// Other errors (e.g. access denied, invalid JSON) are thrown rather than silently replaced with defaults.
     /// </summary>
     /// <param name="filePath">The absolute file path of the config file.</param>
     public static TType FromPathOrDefault(string filePath)
     {
-        if (File.Exists(filePath))
-            return FromPath(filePath);
-            
+        try { return FromPath(filePath); }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
         var result = new TType();
         result.SanitizeConfig();
         return result;
@@ -96,48 +99,44 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
 
     /// <summary>
     /// Loads a given mod configurations from an absolute file path.
+    /// Opening the file is retried briefly if another process has it locked; invalid JSON throws immediately.
     /// </summary>
     /// <param name="filePath">The absolute file path of the config file.</param>
     /// <param name="token">Token that can be used to cancel deserialization</param>
     public static async Task<TType> FromPathAsync(string filePath, CancellationToken token = default)
     {
-        int numAttempts = 0;
-        int sleepTime = 32;
-
-        while (true)
+        token.ThrowIfCancellationRequested();
+        await using var stream = await IOEx.OpenFileAsync(filePath, FileMode.Open, FileAccess.Read, token).ConfigureAwait(false);
+        TType result;
+        try
         {
-            try
-            {
-                await using var stream = await IOEx.OpenFileAsync(filePath, FileMode.Open, FileAccess.Read, token);
-                var info = GetJsonTypeInfoHelper(out _);
-                var result = info != null ? await JsonSerializer.DeserializeAsync(stream, info, token) :
-                    await JsonSerializer.DeserializeAsync<TType>(stream, _options, token);
-        
-                result.SanitizeConfig();
-                return result;
-            }
-            catch (Exception)
-            {
-                if (numAttempts >= 6)
-                    throw;
-
-                numAttempts++;
-                await Task.Delay(sleepTime, token);
-                sleepTime *= 2;
-            }
+            var info = GetJsonTypeInfoHelper(out _);
+            result = info != null ? await JsonSerializer.DeserializeAsync(stream, info, token).ConfigureAwait(false)
+                : await JsonSerializer.DeserializeAsync<TType>(stream, _options, token).ConfigureAwait(false);
+            if (result == null) throw new JsonException("Expected a configuration object, received null.");
         }
+        catch (JsonException error)
+        {
+            throw new JsonException($"Failed to read configuration '{filePath}': {error.Message}", error);
+        }
+        token.ThrowIfCancellationRequested();
+        result.SanitizeConfig();
+        return result;
     }
 
     /// <summary>
     /// Loads a given mod configurations from an absolute file path or default if file does not exist.
+    /// Other errors (e.g. access denied, invalid JSON) are thrown rather than silently replaced with defaults.
     /// </summary>
     /// <param name="filePath">The absolute file path of the config file.</param>
     /// <param name="token">Token that can be used to cancel deserialization</param>
     public static async Task<TType> FromPathAsyncOrDefault(string filePath, CancellationToken token = default)
     {
-        if (File.Exists(filePath))
-            return await FromPathAsync(filePath, token);
-
+        token.ThrowIfCancellationRequested();
+        try { return await FromPathAsync(filePath, token).ConfigureAwait(false); }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
+        token.ThrowIfCancellationRequested();
         var result = new TType();
         result.SanitizeConfig();
         return result;
@@ -159,12 +158,20 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
             : JsonSerializer.Serialize(config, _options);
 
         var tempPath     = $"{fullPath}.{Path.GetRandomFileName()}";
-        
-        using (var stream = IOEx.OpenFile(tempPath, FileMode.Create, FileAccess.Write))
-        using (var textWriter = new StreamWriter(stream, _encoding))
-            textWriter.WriteLine(jsonFile);
+        var tempCreated = false;
+        try
+        {
+            using (var stream = IOEx.OpenFile(tempPath, FileMode.CreateNew, FileAccess.Write))
+            {
+                tempCreated = true;
+                using var textWriter = new StreamWriter(stream, _encoding);
+                textWriter.WriteLine(jsonFile);
+            }
 
-        IOEx.MoveFile(tempPath, fullPath);
+            IOEx.MoveFile(tempPath, fullPath);
+        }
+        // Don't leave a partial temp file behind if writing or replacing failed. After a successful move it no longer exists.
+        finally { if (tempCreated) IOEx.TryDeleteFile(tempPath); }
     }
 
     /// <summary>
@@ -175,27 +182,28 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
     /// <param name="token">Token that can be used to cancel deserialization</param>
     public static async Task ToPathAsync(TType config, string filePath, CancellationToken token = default)
     {
+        token.ThrowIfCancellationRequested();
         string fullPath = Path.GetFullPath(filePath);
         CreateDirectoryIfNotExist(Path.GetDirectoryName(fullPath));
         var info = GetJsonTypeInfoHelper(out bool serialize);
 
         var tempPath = $"{fullPath}.{Path.GetRandomFileName()}";
+        var tempCreated = false;
         try
         {
-            await using (var stream = await IOEx.OpenFileAsync(tempPath, FileMode.Create, FileAccess.Write, token))
+            await using (var stream = await IOEx.OpenFileAsync(tempPath, FileMode.CreateNew, FileAccess.Write, token).ConfigureAwait(false))
             {
+                tempCreated = true;
                 if (info != null && serialize)
-                    await JsonSerializer.SerializeAsync(stream, config, info, token);
+                    await JsonSerializer.SerializeAsync(stream, config, info, token).ConfigureAwait(false);
                 else
-                    await JsonSerializer.SerializeAsync(stream, config, _options, token);
+                    await JsonSerializer.SerializeAsync(stream, config, _options, token).ConfigureAwait(false);
             }
 
-            await IOEx.MoveFileAsync(tempPath, fullPath, token);
+            await IOEx.MoveFileAsync(tempPath, fullPath, token).ConfigureAwait(false);
         }
-        catch (TaskCanceledException)
-        {
-            File.Delete(tempPath);
-        }
+        // Don't leave a partial temp file behind if writing or replacing failed. After a successful move it no longer exists.
+        finally { if (tempCreated) IOEx.TryDeleteFile(tempPath); }
     }
 
     private static void CreateDirectoryIfNotExist(string directory)

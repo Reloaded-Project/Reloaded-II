@@ -45,7 +45,24 @@ public static class IOEx
     }
 
     /// <summary>
-    /// Waits for write access to be available for a file.
+    /// How long to keep retrying when a file is locked by another process.
+    /// This bounds the total wait between retries, not the duration of a single OS call.
+    /// </summary>
+    private const int SharingRetryBudgetMs = 1000;
+
+    // ERROR_SHARING_VIOLATION / ERROR_LOCK_VIOLATION on Windows, EAGAIN/EWOULDBLOCK (file lock) on Linux/macOS.
+    private static bool IsSharingViolation(IOException error) =>
+        error.HResult == unchecked((int)0x80070020) || error.HResult == unchecked((int)0x80070021) ||
+        (RuntimeInformation.IsOSPlatform(OSPlatform.Linux) && error.HResult == 11) ||
+        (RuntimeInformation.IsOSPlatform(OSPlatform.OSX) && error.HResult == 35);
+
+    // Backs off 16, 32, 64, then 128ms, capped by the remaining budget. Returns 0 once the budget is spent.
+    private static int RetryDelay(Stopwatch elapsed, int attempt) =>
+        Math.Min(Math.Max(0, SharingRetryBudgetMs - (int)elapsed.ElapsedMilliseconds), 16 << Math.Min(attempt, 3));
+
+    /// <summary>
+    /// Opens a file, retrying for up to one second while another process has it locked.
+    /// Other errors (missing file, access denied) are thrown immediately.
     /// </summary>
     /// <param name="filePath">The path to the file.</param>
     /// <param name="mode">A mode that determines whether the file should be opened, created etc.</param>
@@ -53,21 +70,28 @@ public static class IOEx
     /// <param name="token">The token.</param>
     public static FileStream OpenFile(string filePath, FileMode mode = FileMode.OpenOrCreate, FileAccess access = FileAccess.ReadWrite, CancellationToken token = default)
     {
-        FileStream stream;
-
-        while ((stream = TryOpenOrCreateFileStream(filePath, mode, access)) == null) 
+        var elapsed = Stopwatch.StartNew();
+        var attempt = 0;
+        while (true)
         {
-            if (token.IsCancellationRequested)
-                return null;
-
-            Thread.Sleep(1);
+            token.ThrowIfCancellationRequested();
+            try { return File.Open(filePath, mode, access); }
+            catch (IOException error) when (IsSharingViolation(error))
+            {
+                var delay = RetryDelay(elapsed, attempt++);
+                if (delay == 0) throw;
+                if (token.CanBeCanceled)
+                {
+                    if (token.WaitHandle.WaitOne(delay)) token.ThrowIfCancellationRequested();
+                }
+                else Thread.Sleep(delay);
+            }
         }
-
-        return stream;
     }
 
     /// <summary>
-    /// Waits for write access to be available for a file.
+    /// Opens a file, retrying for up to one second while another process has it locked.
+    /// Other errors (missing file, access denied) are thrown immediately. Cancellation throws <see cref="OperationCanceledException"/>.
     /// </summary>
     /// <param name="filePath">The path to the file.</param>
     /// <param name="mode">A mode that determines whether the file should be opened, created etc.</param>
@@ -75,92 +99,93 @@ public static class IOEx
     /// <param name="token">The token.</param>
     public static async Task<FileStream> OpenFileAsync(string filePath, FileMode mode = FileMode.OpenOrCreate, FileAccess access = FileAccess.ReadWrite, CancellationToken token = default)
     {
-        FileStream stream;
-        while ((stream = TryOpenOrCreateFileStream(filePath, mode, access)) == null)
+        var elapsed = Stopwatch.StartNew();
+        var attempt = 0;
+        while (true)
         {
-            if (token.IsCancellationRequested)
-                return null;
-
-            await Task.Delay(1, token);
+            token.ThrowIfCancellationRequested();
+            try { return File.Open(filePath, mode, access); }
+            catch (IOException error) when (IsSharingViolation(error))
+            {
+                var delay = RetryDelay(elapsed, attempt++);
+                if (delay == 0) throw;
+                await Task.Delay(delay, token).ConfigureAwait(false);
+            }
         }
-
-        return stream;
     }
 
     /// <summary>
     /// Tries to open a stream for a specified file.
-    /// Returns null if it fails due to file lock.
+    /// Returns null if it fails due to file lock; other errors are thrown.
     /// </summary>
     public static FileStream TryOpenOrCreateFileStream(string filePath, FileMode mode = FileMode.OpenOrCreate, FileAccess access = FileAccess.ReadWrite)
     {
-        try
-        {
-            return File.Open(filePath, mode, access);
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return null;
-        }
-        catch (IOException)
-        {
-            return null;
-        }
+        try { return File.Open(filePath, mode, access); }
+        catch (IOException error) when (IsSharingViolation(error)) { return null; }
     }
 
     /// <summary>
-    /// Moves a file, waiting infinitely until write access is available.
+    /// Moves a file, overwriting the destination, retrying for up to one second while either file is locked.
     /// </summary>
     /// <param name="source">The path to the file.</param>
     /// <param name="destination">Where the file should be moved to.</param>
     /// <param name="token">The token.</param>
     public static void MoveFile(string source, string destination, CancellationToken token = default)
     {
+        var elapsed = Stopwatch.StartNew();
+        var attempt = 0;
         while (true)
         {
-            if (TryMoveFile(source, destination, token))
-                break;
-
-            Thread.Sleep(1);
+            token.ThrowIfCancellationRequested();
+            try { File.Move(source, destination, true); return; }
+            catch (IOException error) when (IsSharingViolation(error))
+            {
+                var delay = RetryDelay(elapsed, attempt++);
+                if (delay == 0) throw;
+                if (token.CanBeCanceled)
+                {
+                    if (token.WaitHandle.WaitOne(delay)) token.ThrowIfCancellationRequested();
+                }
+                else Thread.Sleep(delay);
+            }
         }
     }
 
     /// <summary>
-    /// Moves a file, waiting infinitely until write access is available.
+    /// Moves a file, overwriting the destination, retrying for up to one second while either file is locked.
     /// </summary>
     /// <param name="source">The path to the file.</param>
     /// <param name="destination">Where the file should be moved to.</param>
     /// <param name="token">The token.</param>
     public static async Task MoveFileAsync(string source, string destination, CancellationToken token = default)
     {
+        var elapsed = Stopwatch.StartNew();
+        var attempt = 0;
         while (true)
         {
-            if (TryMoveFile(source, destination, token))
-                break;
-
-            await Task.Delay(1, token);
+            token.ThrowIfCancellationRequested();
+            try { File.Move(source, destination, true); return; }
+            catch (IOException error) when (IsSharingViolation(error))
+            {
+                var delay = RetryDelay(elapsed, attempt++);
+                if (delay == 0) throw;
+                await Task.Delay(delay, token).ConfigureAwait(false);
+            }
         }
     }
 
     /// <summary>
-    /// Tries to move a file, returns true if success, else false.
+    /// Tries to move a file, returns true if success, false if a file is locked.
+    /// Other errors and cancellation are thrown.
     /// </summary>
     /// <param name="source">The path to the file.</param>
     /// <param name="destination">Where the file should be moved to.</param>
     /// <param name="token">The token.</param>
     public static bool TryMoveFile(string source, string destination, CancellationToken token = default)
     {
-        try
-        {
-            if (token.IsCancellationRequested)
-                return true;
-
-            File.Move(source, destination, true);
-            return true;
-        }
-        catch (Exception)
-        {
-            return false;
-        }
+        token.ThrowIfCancellationRequested();
+        try { File.Move(source, destination, true); return true; }
+        catch (IOException error) when (IsSharingViolation(error)) { return false; }
     }
 
     /// <summary>
@@ -168,8 +193,9 @@ public static class IOEx
     /// </summary>
     public static bool CheckFileAccess(string filePath, FileMode mode = FileMode.Open, FileAccess access = FileAccess.ReadWrite)
     {
-        using var stream = TryOpenOrCreateFileStream(filePath, mode, access);
-        return stream != null;
+        try { using var stream = TryOpenOrCreateFileStream(filePath, mode, access); return stream != null; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
     }
 
     /// <summary>
@@ -181,15 +207,23 @@ public static class IOEx
     /// <param name="minDepth">Minimum depth (inclusive) to search in with 1 indicating current directory.</param>
     /// <param name="recurseOnFound">Continues to search in subdirectories even if <see cref="fileName"/> is found.</param>
     public static List<string> GetFilesEx(string directory, string fileName, int maxDepth = 1, int minDepth = 1, bool recurseOnFound = true)
+        => GetFilesEx(directory, fileName, maxDepth, minDepth, recurseOnFound, default);
+
+    /// <summary>
+    /// Same as <see cref="GetFilesEx(string,string,int,int,bool)"/>, but can be cancelled during the search.
+    /// </summary>
+    public static List<string> GetFilesEx(string directory, string fileName, int maxDepth, int minDepth, bool recurseOnFound, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         maxDepth = Math.Min(maxDepth, MaxRecursionDepthCap);
         var files = new List<string>();
 
         if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            GetFilesExDirectories_Generic(directory, fileName, maxDepth, minDepth, 0, files, recurseOnFound);
+            GetFilesExDirectories_Generic(directory, fileName, maxDepth, minDepth, 0, files, recurseOnFound, token);
         else
-            GetFilesExDirectories_Windows(directory, fileName, maxDepth, minDepth, 0, files, recurseOnFound);
+            GetFilesExDirectories_Windows(directory, fileName, maxDepth, minDepth, 0, files, recurseOnFound, token);
 
+        token.ThrowIfCancellationRequested();
         return files;
     }
 
@@ -253,12 +287,13 @@ public static class IOEx
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static void GetFilesExDirectories_Windows(string directory, string fileName, int maxDepth, int minDepth, int currentDepth, List<string> files, bool recurseOnFound = false)
+    private static void GetFilesExDirectories_Windows(string directory, string fileName, int maxDepth, int minDepth, int currentDepth, List<string> files, bool recurseOnFound, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
 #pragma warning disable CA1416 // Validate platform compatibility
         var listFileInfo = new List<NtQueryDirectoryFileSearcher.FileInformation>();
         var listDirInfo = new List<NtQueryDirectoryFileSearcher.DirectoryInformation>();
-        GetFilesExDirectories_Windows_Internal(directory, fileName, maxDepth, minDepth, currentDepth, files, listFileInfo, listDirInfo, recurseOnFound);
+        GetFilesExDirectories_Windows_Internal(directory, fileName, maxDepth, minDepth, currentDepth, files, listFileInfo, listDirInfo, recurseOnFound, token);
 #pragma warning restore CA1416 // Validate platform compatibility
     }
 
@@ -267,8 +302,9 @@ public static class IOEx
     private static void GetFilesExDirectories_Windows_Internal(string directory, string fileName, int maxDepth,
         int minDepth, int currentDepth, List<string> files,
         List<NtQueryDirectoryFileSearcher.FileInformation> fileInfoBuffer,
-        List<NtQueryDirectoryFileSearcher.DirectoryInformation> dirInfoBuffer, bool recurseOnFound)
+        List<NtQueryDirectoryFileSearcher.DirectoryInformation> dirInfoBuffer, bool recurseOnFound, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var stopSearch = false;
         fileInfoBuffer.Clear();
         dirInfoBuffer.Clear();
@@ -279,6 +315,7 @@ public static class IOEx
         {
             foreach (var fileInfo in fileInfoBuffer)
             {
+                token.ThrowIfCancellationRequested();
                 if (fileInfo.FileName.Equals(fileName, StringComparison.OrdinalIgnoreCase))
                 {
                     stopSearch = !recurseOnFound;
@@ -291,12 +328,13 @@ public static class IOEx
             return;
 
         foreach (var subdir in dirInfoBuffer.ToArray())
-            GetFilesExDirectories_Windows_Internal(subdir.FullPath, fileName, maxDepth, minDepth, currentDepth + 1, files, fileInfoBuffer, dirInfoBuffer, recurseOnFound);
+            GetFilesExDirectories_Windows_Internal(subdir.FullPath, fileName, maxDepth, minDepth, currentDepth + 1, files, fileInfoBuffer, dirInfoBuffer, recurseOnFound, token);
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
-    private static void GetFilesExDirectories_Generic(string directory, string fileName, int maxDepth, int minDepth, int currentDepth, List<string> files, bool recurseOnFound = false)
+    private static void GetFilesExDirectories_Generic(string directory, string fileName, int maxDepth, int minDepth, int currentDepth, List<string> files, bool recurseOnFound, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var stopSearch = false;
         if (currentDepth >= minDepth - 1 && currentDepth < maxDepth)
         {
@@ -309,6 +347,6 @@ public static class IOEx
             return;
 
         foreach (var subdir in Directory.GetDirectories(directory))
-            GetFilesExDirectories_Generic(subdir, fileName, maxDepth, minDepth, currentDepth + 1, files);
+            GetFilesExDirectories_Generic(subdir, fileName, maxDepth, minDepth, currentDepth + 1, files, recurseOnFound, token);
     }
 }

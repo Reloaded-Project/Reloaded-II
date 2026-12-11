@@ -24,20 +24,20 @@ public static class ConfigReader<TConfigType> where TConfigType : IConfig<TConfi
     /// <returns>Tuples containing the path the configurations was loaded from and the corresponding config class.</returns>
     public static List<PathTuple<TConfigType>> ReadConfigurations(string directory, string fileName, CancellationToken token = default, int maxDepth = 1, int minDepth = 1, bool recurseOnFound = true)
     {
+        token.ThrowIfCancellationRequested();
         // Get all config files to load.
-        var configurationPaths = IOEx.GetFilesEx(directory, fileName, maxDepth, minDepth, recurseOnFound);
+        var configurationPaths = IOEx.GetFilesEx(directory, fileName, maxDepth, minDepth, recurseOnFound, token);
 
         // Configurations to be returned
         var configurations = new List<PathTuple<TConfigType>>(configurationPaths.Count);
         foreach (string configurationPath in configurationPaths)
         {
-            if (token.IsCancellationRequested)
-                return configurations;
-
-            if (TryReadConfiguration(configurationPath, out var config))
+            token.ThrowIfCancellationRequested();
+            if (TryReadConfiguration(configurationPath, out var config, token))
                 configurations.Add(new PathTuple<TConfigType>(configurationPath, config));
         }
 
+        token.ThrowIfCancellationRequested();
         return configurations;
     }
 
@@ -48,15 +48,25 @@ public static class ConfigReader<TConfigType> where TConfigType : IConfig<TConfi
     /// </summary>
     /// <param name="path">The absolute file path of the config file.</param>
     /// <param name="value">The obtained configuration.</param>
-    public static bool TryReadConfiguration(string path, out TConfigType value)
+    public static bool TryReadConfiguration(string path, out TConfigType value) => TryReadConfiguration(path, out value, default);
+
+    /// <summary>
+    /// Tries to read a configuration from a specified file path.
+    /// IO, access and JSON errors are reported via <see cref="ConfigReadDiagnostics"/> and return false; cancellation is thrown.
+    /// </summary>
+    /// <param name="path">The absolute file path of the config file.</param>
+    /// <param name="value">The obtained configuration.</param>
+    /// <param name="token">Token that can be used to cancel the read.</param>
+    public static bool TryReadConfiguration(string path, out TConfigType value, CancellationToken token)
     {
         try
         {
-            value = ReadConfiguration(path);
+            value = IConfig<TConfigType>.FromPath(path, token);
             return true;
         }
-        catch (Exception)
+        catch (Exception error) when (error is JsonException || error is IOException || error is UnauthorizedAccessException)
         {
+            ConfigReadDiagnostics.Report(path, error);
             value = new TConfigType();
             return false;
         }
