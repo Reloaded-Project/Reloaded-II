@@ -61,9 +61,12 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
     public static TType FromPath(string filePath, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        using var stream = IOEx.OpenFile(filePath, FileMode.Open, FileAccess.Read, token);
-        using var textReader = new StreamReader(stream);
-        var jsonFile = textReader.ReadToEnd();
+        // Read the whole file and close it before parsing, so the file isn't held open while deserializing.
+        string jsonFile;
+        using (ConfigFileAccess.Enter(filePath, token))
+        using (var stream = IOEx.OpenFile(filePath, FileMode.Open, FileAccess.Read, token))
+        using (var textReader = new StreamReader(stream))
+            jsonFile = textReader.ReadToEnd();
         token.ThrowIfCancellationRequested();
         TType result;
         try
@@ -106,13 +109,20 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
     public static async Task<TType> FromPathAsync(string filePath, CancellationToken token = default)
     {
         token.ThrowIfCancellationRequested();
-        await using var stream = await IOEx.OpenFileAsync(filePath, FileMode.Open, FileAccess.Read, token).ConfigureAwait(false);
+        // Read the whole file and close it before parsing, so the file isn't held open while deserializing.
+        using var data = new MemoryStream();
+        using (await ConfigFileAccess.EnterAsync(filePath, token).ConfigureAwait(false))
+        {
+            await using var stream = await IOEx.OpenFileAsync(filePath, FileMode.Open, FileAccess.Read, token).ConfigureAwait(false);
+            await stream.CopyToAsync(data, 81920, token).ConfigureAwait(false);
+        }
+        data.Position = 0;
         TType result;
         try
         {
             var info = GetJsonTypeInfoHelper(out _);
-            result = info != null ? await JsonSerializer.DeserializeAsync(stream, info, token).ConfigureAwait(false)
-                : await JsonSerializer.DeserializeAsync<TType>(stream, _options, token).ConfigureAwait(false);
+            result = info != null ? await JsonSerializer.DeserializeAsync(data, info, token).ConfigureAwait(false)
+                : await JsonSerializer.DeserializeAsync<TType>(data, _options, token).ConfigureAwait(false);
             if (result == null) throw new JsonException("Expected a configuration object, received null.");
         }
         catch (JsonException error)
@@ -168,7 +178,8 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
                 textWriter.WriteLine(jsonFile);
             }
 
-            IOEx.MoveFile(tempPath, fullPath);
+            using (ConfigFileAccess.Enter(fullPath))
+                IOEx.MoveFile(tempPath, fullPath);
         }
         // Don't leave a partial temp file behind if writing or replacing failed. After a successful move it no longer exists.
         finally { if (tempCreated) IOEx.TryDeleteFile(tempPath); }
@@ -200,7 +211,8 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
                     await JsonSerializer.SerializeAsync(stream, config, _options, token).ConfigureAwait(false);
             }
 
-            await IOEx.MoveFileAsync(tempPath, fullPath, token).ConfigureAwait(false);
+            using (await ConfigFileAccess.EnterAsync(fullPath, token).ConfigureAwait(false))
+                await IOEx.MoveFileAsync(tempPath, fullPath, token).ConfigureAwait(false);
         }
         // Don't leave a partial temp file behind if writing or replacing failed. After a successful move it no longer exists.
         finally { if (tempCreated) IOEx.TryDeleteFile(tempPath); }
