@@ -1,5 +1,3 @@
-using static Reloaded.Mod.Loader.IO.Utility.FileSystemWatcherFactory;
-
 namespace Reloaded.Mod.Loader.IO.Services;
 
 /// <summary>
@@ -45,6 +43,23 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
     private Func<List<PathTuple<TConfigType>>> _getAllConfigs;
     private bool _disposed;
 
+    /* Batching of file system events. */
+    private readonly HashSet<string> _pendingPaths = new(PathComparer);
+    private Timer _changeTimer;
+    private bool _refreshPending;
+    private bool _processingChanges;
+    private const int ChangeQuietPeriodMs = 75;
+    private const int MaxChangeDelayMs = 500;
+    private long _firstPendingTick;
+
+    /*
+        Full refreshes and single file updates can be read concurrently and finish out of order.
+        Each read gets an increasing sequence number, so an older read never overwrites newer data.
+    */
+    private long _readSequence;
+    private long _lastFullRefreshSequence;
+    private readonly Dictionary<string, long> _pathSequences = new(PathComparer);
+
     /// <summary>
     /// Creates the service instance given an instance of the configuration.
     /// </summary>
@@ -62,13 +77,11 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
         _getAllConfigs = getAllConfigs;
         try
         {
-            _watchers.Add(Create(ConfigDirectory, null, OnRename, FileSystemWatcherEvents.Renamed, true, "*.json", useBigBuffers));
-            _watchers.Add(Create(ConfigDirectory, OnCreateFolder, null, FileSystemWatcherEvents.Created, true, "*.*", useBigBuffers));
-            _watchers.Add(Create(ConfigDirectory, OnCreateFile, null, FileSystemWatcherEvents.Created, true, "*.json", useBigBuffers));
-            _watchers.Add(Create(ConfigDirectory, OnUpdateFile, null, FileSystemWatcherEvents.Changed, true, "*.json", useBigBuffers));
-            _watchers.Add(Create(ConfigDirectory, OnDeleteFile, null, FileSystemWatcherEvents.Deleted, true, useBigBuffers: useBigBuffers));
-            _watchers.Add(Create(ConfigDirectory, OnDeleteDirectory, null, FileSystemWatcherEvents.Deleted, true, "*.*", useBigBuffers));
-            _watchers.Add(Create(ConfigDirectory, null, OnRenameDirectory, FileSystemWatcherEvents.Renamed, true, "*.*", useBigBuffers));
+            _changeTimer = new Timer(ProcessPendingChanges, null, Timeout.Infinite, Timeout.Infinite);
+            _watchers.Add(FileSystemWatcherFactory.CreateForConfigs(ConfigDirectory, ItemFileName, false,
+                OnFileChange, OnFileRename, OnWatcherError, useBigBuffers));
+            _watchers.Add(FileSystemWatcherFactory.CreateForConfigs(ConfigDirectory, ItemFileName, true,
+                OnDirectoryChange, OnDirectoryRename, OnWatcherError, useBigBuffers));
             RefreshCore();
         }
         catch { Dispose(); throw; }
@@ -91,8 +104,27 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
 
     private void RefreshCore()
     {
+        var sequence = Interlocked.Increment(ref _readSequence);
         var next = _getAllConfigs();
-        OnOwner(() => ApplySnapshot(next), wait: true);
+        RunOnContext(() => ApplyFullRefresh(next, sequence), wait: true);
+    }
+
+    // Keeps any file updated or deleted after this refresh started, instead of the refresh's older copy.
+    private void ApplyFullRefresh(IEnumerable<PathTuple<TConfigType>> incoming, long sequence)
+    {
+        if (sequence < _lastFullRefreshSequence) { QueueRefresh(); return; }
+        var next = new Dictionary<string, PathTuple<TConfigType>>(PathComparer);
+        foreach (var item in incoming) next[item.Path] = item;
+        foreach (var published in _pathSequences)
+        {
+            if (published.Value <= sequence) continue;
+            if (ItemsByPath.TryGetValue(published.Key, out var current)) next[published.Key] = current;
+            else next.Remove(published.Key);
+        }
+        _lastFullRefreshSequence = sequence;
+        foreach (var key in _pathSequences.Where(x => x.Value <= sequence).Select(x => x.Key).ToArray())
+            _pathSequences.Remove(key);
+        ApplySnapshot(next.Values);
     }
 
     /// <summary>
@@ -106,7 +138,7 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
     /// <summary>
     /// Runs an action on the synchronization context (directly if already on it), unless the service is disposed.
     /// </summary>
-    private void OnOwner(Action action, bool wait = false)
+    private void RunOnContext(Action action, bool wait = false)
     {
         void Apply() { lock (_stateGate) { if (!_disposed) action(); } }
         lock (_stateGate)
@@ -166,58 +198,121 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
 
     protected virtual void AddItem(PathTuple<TConfigType> itemTuple)
     {
+        _pathSequences[itemTuple.Path] = Interlocked.Increment(ref _readSequence);
         var next = Items.Where(x => !string.Equals(x.Path, itemTuple.Path, PathComparison)).ToList();
         next.Add(itemTuple);
         ApplySnapshot(next);
     }
 
-    private void OnRename(object sender, RenamedEventArgs e)
+    private void OnFileChange(object sender, FileSystemEventArgs e) => QueueFile(e.FullPath);
+    private void OnFileRename(object sender, RenamedEventArgs e)
     {
-        CreateFileHandler(e.FullPath);
-        OnOwner(() => RemoveWhere(x => string.Equals(x.Path, e.OldFullPath, PathComparison)));
+        QueueFile(e.OldFullPath);
+        QueueFile(e.FullPath);
+    }
+    private void OnDirectoryChange(object sender, FileSystemEventArgs e) => QueueRefresh();
+    private void OnDirectoryRename(object sender, RenamedEventArgs e) => QueueRefresh();
+    private void OnWatcherError(object sender, ErrorEventArgs e)
+    {
+        lock (_stateGate) { if (_disposed) return; }
+        ConfigReadDiagnostics.Report(ConfigDirectory, e.GetException());
+        QueueRefresh(); // Events may have been lost (e.g. buffer overflow), so re-read everything.
     }
 
-    private void OnRenameDirectory(object sender, RenamedEventArgs e)
+    private void QueueFile(string path)
     {
-        if (!Directory.Exists(e.FullPath) || Directory.Exists(e.OldFullPath)) return;
-        OnDeleteDirectory(sender, new FileSystemEventArgs(WatcherChangeTypes.Deleted, e.OldFullPath, null));
-        OnCreateFolder(sender, new FileSystemEventArgs(WatcherChangeTypes.Created, e.FullPath, null));
+        if (!IsFileInItemFolder(path) || !Path.GetFileName(path).Equals(ItemFileName, StringComparison.OrdinalIgnoreCase)) return;
+        lock (_stateGate)
+        {
+            if (_disposed) return;
+            _pendingPaths.Add(path);
+            ScheduleChanges();
+        }
+    }
+    private void QueueRefresh()
+    {
+        lock (_stateGate)
+        {
+            if (_disposed) return;
+            _refreshPending = true;
+            ScheduleChanges();
+        }
     }
 
-    private void OnCreateFolder(object sender, FileSystemEventArgs e)
+    // Waits for a short pause in events so a burst (e.g. extracting or deleting a mod) is handled in one go.
+    // The total wait is capped so constant writes can't delay updates indefinitely.
+    private void ScheduleChanges()
     {
-        if (!Directory.Exists(e.FullPath)) return;
+        var now = Environment.TickCount64;
+        if (_firstPendingTick == 0) _firstPendingTick = now;
+        var delay = (int)Math.Max(0, Math.Min(ChangeQuietPeriodMs, MaxChangeDelayMs - (now - _firstPendingTick)));
+        _changeTimer.Change(delay, Timeout.Infinite);
+    }
+
+    private void ProcessPendingChanges(object state)
+    {
+        string[] paths;
+        bool refresh;
+        lock (_stateGate)
+        {
+            if (_disposed) return;
+            if (_processingChanges) { _changeTimer.Change(ChangeQuietPeriodMs, Timeout.Infinite); return; }
+            _processingChanges = true;
+            paths = _pendingPaths.ToArray();
+            _pendingPaths.Clear();
+            _firstPendingTick = 0;
+            refresh = _refreshPending;
+            _refreshPending = false;
+        }
         try
         {
-            var configs = ConfigReader<TConfigType>.ReadConfigurations(Path.TrimEndingDirectorySeparator(e.FullPath), ItemFileName, maxDepth: int.MaxValue, recurseOnFound: false);
-            OnOwner(() => { foreach (var item in configs) AddItem(item); });
+            var sequence = Interlocked.Increment(ref _readSequence);
+            if (refresh)
+            {
+                var next = _getAllConfigs();
+                RunOnContext(() => ApplyFullRefresh(next, sequence));
+            }
+            else if (paths.Length > 0)
+            {
+                var updates = new Dictionary<string, PathTuple<TConfigType>>(PathComparer);
+                foreach (var path in paths)
+                {
+                    try { updates[path] = new PathTuple<TConfigType>(path, IConfig<TConfigType>.FromPath(path)); }
+                    catch (FileNotFoundException) { updates[path] = null; }
+                    catch (DirectoryNotFoundException) { updates[path] = null; }
+                    catch (Exception error) when (error is JsonException || error is IOException || error is UnauthorizedAccessException)
+                    { ConfigReadDiagnostics.Report(path, error); }
+                }
+                RunOnContext(() =>
+                {
+                    if (sequence < _lastFullRefreshSequence) { QueueRefresh(); return; }
+                    var next = new Dictionary<string, PathTuple<TConfigType>>(PathComparer);
+                    foreach (var item in Items) next[item.Path] = item;
+                    foreach (var update in updates)
+                    {
+                        if (_pathSequences.TryGetValue(update.Key, out var newer) && newer > sequence)
+                        { QueueRefresh(); continue; }
+                        _pathSequences[update.Key] = sequence;
+                        if (update.Value == null) next.Remove(update.Key);
+                        else next[update.Key] = update.Value;
+                    }
+                    ApplySnapshot(next.Values);
+                    // A full refresh clears the per-file sequence numbers, so they can't grow without limit.
+                    if (_pathSequences.Count > 4096) QueueRefresh();
+                });
+            }
         }
-        catch (IOException error) { ConfigReadDiagnostics.Report(e.FullPath, error); }
-        catch (UnauthorizedAccessException error) { ConfigReadDiagnostics.Report(e.FullPath, error); }
-    }
-
-    private void OnDeleteDirectory(object sender, FileSystemEventArgs e)
-    {
-        var deleted = Path.TrimEndingDirectorySeparator(e.FullPath);
-        var prefix = deleted + Path.DirectorySeparatorChar;
-        OnOwner(() => RemoveWhere(x =>
+        catch (IOException error) { ConfigReadDiagnostics.Report(ConfigDirectory, error); }
+        catch (UnauthorizedAccessException error) { ConfigReadDiagnostics.Report(ConfigDirectory, error); }
+        finally
         {
-            var folder = Path.GetDirectoryName(x.Path);
-            return string.Equals(folder, deleted, PathComparison) || folder.StartsWith(prefix, PathComparison);
-        }));
-    }
-
-    private void OnDeleteFile(object sender, FileSystemEventArgs e) =>
-        OnOwner(() => RemoveWhere(x => string.Equals(x.Path, e.FullPath, PathComparison)));
-
-    private void RemoveWhere(Func<PathTuple<TConfigType>, bool> predicate) => ApplySnapshot(Items.Where(x => !predicate(x)).ToArray());
-    private void OnCreateFile(object sender, FileSystemEventArgs e) => CreateFileHandler(e.FullPath);
-    private void OnUpdateFile(object sender, FileSystemEventArgs e) => CreateFileHandler(e.FullPath);
-    private void CreateFileHandler(string fullPath)
-    {
-        if (!IsFileInItemFolder(fullPath) || !Path.GetFileName(fullPath).Equals(ItemFileName, StringComparison.OrdinalIgnoreCase)) return;
-        if (ConfigReader<TConfigType>.TryReadConfiguration(fullPath, out var config))
-            OnOwner(() => AddItem(new PathTuple<TConfigType>(fullPath, config)));
+            lock (_stateGate)
+            {
+                _processingChanges = false;
+                if (!_disposed && (_refreshPending || _pendingPaths.Count > 0))
+                    ScheduleChanges();
+            }
+        }
     }
 
     private bool IsFileInItemFolder(string filePath)
@@ -240,7 +335,11 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject, IDispos
             _disposed = true;
             watchers = _watchers.ToArray();
             _watchers.Clear();
+            _pendingPaths.Clear();
+            _pathSequences.Clear();
+            _refreshPending = false;
         }
+        _changeTimer?.Dispose();
         foreach (var watcher in watchers) watcher.Dispose();
     }
 }

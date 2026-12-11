@@ -65,7 +65,12 @@ public class ModConfigService : ConfigServiceBase<ModConfig>
     protected override void OnSnapshotApplied(IReadOnlyList<PathTuple<ModConfig>> items)
     {
         ItemsById.Clear();
-        foreach (var item in items) ItemsById[item.Config.ModId] = item;
+        foreach (var item in items)
+        {
+            // Configs updated by the file watcher don't go through AddItem, so update their display path here.
+            item.Config.RefreshSubdirectoryPaths(ConfigDirectory, item.Path);
+            ItemsById[item.Config.ModId] = item;
+        }
     }
 
     protected override void AddItem(PathTuple<ModConfig> obj)

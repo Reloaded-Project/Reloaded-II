@@ -19,7 +19,6 @@ public static class FileSystemWatcherFactory
     public static FileSystemWatcher Create(string configDirectory, FileSystemEventHandler action, RenamedEventHandler renamedEventHandler, FileSystemWatcherEvents events, bool enableSubdirectories = true, string filter = "*.json", bool useBigBuffers = true)
     {
         var watcher = new FileSystemWatcher(configDirectory);
-        watcher.EnableRaisingEvents = true;
         watcher.IncludeSubdirectories = enableSubdirectories;
         watcher.Filter = filter;
         watcher.NotifyFilter = 0;
@@ -51,7 +50,37 @@ public static class FileSystemWatcherFactory
             watcher.NotifyFilter |= NotifyFilters.DirectoryName | NotifyFilters.FileName;
         }
 
-        return watcher;
+        return StartConfiguredWatcher(watcher);
+    }
+
+    /// <summary>
+    /// Creates a watcher for a config folder that reports all changes through one set of handlers.
+    /// With <paramref name="directories"/> false it watches config files named <paramref name="fileName"/> (create, change, delete, rename);
+    /// with true it watches folders being created, deleted or renamed anywhere below <paramref name="directory"/>.
+    /// </summary>
+    internal static FileSystemWatcher CreateForConfigs(string directory, string fileName, bool directories,
+        FileSystemEventHandler changed, RenamedEventHandler renamed, ErrorEventHandler error, bool useBigBuffers)
+    {
+        var watcher = new FileSystemWatcher(directory)
+        {
+            IncludeSubdirectories = true,
+            Filter = directories ? "*" : fileName,
+            NotifyFilter = directories ? NotifyFilters.DirectoryName : NotifyFilters.FileName | NotifyFilters.LastWrite
+        };
+        if (useBigBuffers) watcher.InternalBufferSize = 65536;
+        watcher.Created += changed;
+        watcher.Changed += changed;
+        watcher.Deleted += changed;
+        watcher.Renamed += renamed;
+        watcher.Error += error;
+        return StartConfiguredWatcher(watcher);
+    }
+
+    // Start raising events only after the watcher is fully configured, and don't leak it if starting fails.
+    private static FileSystemWatcher StartConfiguredWatcher(FileSystemWatcher watcher)
+    {
+        try { watcher.EnableRaisingEvents = true; return watcher; }
+        catch { watcher.Dispose(); throw; }
     }
 
     [Flags]

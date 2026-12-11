@@ -61,6 +61,37 @@ public class ConfigSnapshotTests : IDisposable
     }
 
     [Fact]
+    public async Task SlowOlderRefreshCannotRollBackANewerSnapshot()
+    {
+        using var context = new SingleThreadContext();
+        using var service = new SnapshotService(_root, context, new[] { Item("a") });
+        using var release = new ManualResetEventSlim();
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var reads = 0;
+        service.Read = () =>
+        {
+            var snapshot = Volatile.Read(ref service.Next);
+            if (Interlocked.Increment(ref reads) == 1)
+            {
+                started.TrySetResult();
+                if (!release.Wait(TimeSpan.FromSeconds(8))) throw new TimeoutException();
+            }
+            return snapshot;
+        };
+        var old = Task.Run(service.ForceRefresh);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            service.Next = new[] { Item("a", "new"), Item("b") };
+            service.ForceRefresh();
+        }
+        finally { release.Set(); }
+        await old;
+        Assert.Equal(2, service.GetSnapshot().Length);
+        Assert.Equal("new", service.GetSnapshot().Single(x => x.Config.ModId == "a").Config.ModName);
+    }
+
+    [Fact]
     public void ReplacementAndRemovalUpdateRealModIdIndex()
     {
         var folder = Path.Combine(_root, "mod"); Directory.CreateDirectory(folder);
@@ -196,14 +227,15 @@ public class ConfigSnapshotTests : IDisposable
     private sealed class SnapshotService : ConfigServiceBase<ModConfig>
     {
         public PathTuple<ModConfig>[] Next;
+        public Func<PathTuple<ModConfig>[]> Read;
         public Dictionary<string, PathTuple<ModConfig>> ById { get; } = new();
         public SnapshotService(string root, SynchronizationContext context, PathTuple<ModConfig>[] items)
-        { Next = items; Initialize(root, ModConfig.ConfigFileName, () => Volatile.Read(ref Next).ToList(), context); }
+        { Next = items; Initialize(root, ModConfig.ConfigFileName, () => (Read?.Invoke() ?? Volatile.Read(ref Next)).ToList(), context); }
         protected override void OnSnapshotApplied(IReadOnlyList<PathTuple<ModConfig>> items)
         { ById.Clear(); foreach (var item in items) ById[item.Config.ModId] = item; }
     }
 
-    private sealed class SingleThreadContext : SynchronizationContext, IDisposable
+    internal sealed class SingleThreadContext : SynchronizationContext, IDisposable
     {
         private readonly BlockingCollection<Action> _queue = new();
         private readonly Thread _thread;
