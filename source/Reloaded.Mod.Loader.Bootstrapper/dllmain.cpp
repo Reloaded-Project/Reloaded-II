@@ -30,6 +30,7 @@ HMODULE thisProcessModule;
 ReloadedPaths paths;
 HANDLE initializeThreadHandle;
 HANDLE bootstrapperMemoryMappedFileHandle;
+HANDLE failureStatusMappedFileHandle;
 EntryPointParameters entryPointParameters;
 
 // Reloaded Init Functions
@@ -42,6 +43,7 @@ bool is_reloaded_bootstrapper_already_loaded();
 void set_reloaded_bootstrapper_already_loaded();
 std::wstring get_reloaded_bootstrapper_name();
 bool load_reloaded(ReloadedPaths& reloadedPaths);
+void report_failure(const char* message, const char* title);
 
 /* Entry point */
 BOOL APIENTRY DllMain(HMODULE hModule, DWORD  ul_reason_for_call, LPVOID lpReserved)
@@ -95,8 +97,7 @@ bool preload_setup_info()
 	}
 	catch (std::exception& exception)
 	{
-		std::cerr << exception.what() << std::endl;
-		MessageBoxA(nullptr, exception.what(), "[Bootstrapper] Failed to Prepare Reloaded-II Loading", MB_OK);
+		report_failure(exception.what(), "[Bootstrapper] Failed to Prepare Reloaded-II Loading");
 	}
 
 	return false;
@@ -104,8 +105,67 @@ bool preload_setup_info()
 
 DWORD WINAPI load_reloaded_async(LPVOID lpParam)
 {
-	load_reloaded(paths);
+	// An exception escaping this thread would terminate the game without telling anyone why.
+	try
+	{
+		load_reloaded(paths);
+	}
+	catch (std::exception& exception)
+	{
+		report_failure(exception.what(), "[Bootstrapper] Failed to Load Reloaded-II");
+	}
 	return 0;
+}
+
+/**
+ * \brief Publishes a failed status in the loader's shared state, then shows the error.
+ *        The launcher waits on that state while the game is suspended; without it, a failure before the
+ *        .NET loader starts leaves the launcher waiting until the user cancels.
+ *        Layout must match ReloadedLoaderState in Reloaded.Mod.Loader.IPC/ReloadedMappedFile.cs.
+ */
+void report_failure(const char* message, const char* title)
+{
+	std::cerr << message << std::endl;
+
+	constexpr DWORD allocationSize = 4096;
+	constexpr size_t isInitializedOffset = 4, protocolVersionOffset = 8, statusOffset = 12;
+	constexpr size_t failureLengthOffset = 16, failureTextOffset = 32, maximumFailureCharacters = 512;
+	constexpr int protocolVersion = 1, statusFailed = 3;
+
+	const std::wstring name = L"Reloaded-Mod-Loader-Server-PID-" + std::to_wstring(GetCurrentProcessId());
+	HANDLE mapping = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, allocationSize, name.c_str());
+	if (mapping != nullptr)
+	{
+		auto view = static_cast<char*>(MapViewOfFile(mapping, FILE_MAP_ALL_ACCESS, 0, 0, allocationSize));
+		if (view != nullptr)
+		{
+			// A zero length makes the launcher show its generic failure text.
+			std::wstring text;
+			const int required = MultiByteToWideChar(CP_ACP, 0, message, -1, nullptr, 0);
+			if (required > 1)
+			{
+				text.resize(required);
+				MultiByteToWideChar(CP_ACP, 0, message, -1, &text[0], required);
+				const size_t characters = static_cast<size_t>(required - 1);
+				text.resize(characters < maximumFailureCharacters ? characters : maximumFailureCharacters);
+			}
+			const int length = static_cast<int>(text.size());
+
+			// Same order as the managed writer: text, then length, then status.
+			*reinterpret_cast<int*>(view + isInitializedOffset) = 0;
+			memcpy(view + failureTextOffset, text.c_str(), length * sizeof(wchar_t));
+			*reinterpret_cast<int*>(view + failureLengthOffset) = length;
+			*reinterpret_cast<int*>(view + protocolVersionOffset) = protocolVersion;
+			MemoryBarrier();
+			*reinterpret_cast<volatile int*>(view + statusOffset) = statusFailed;
+			UnmapViewOfFile(view);
+		}
+
+		// Keep the mapping alive for the process lifetime so the launcher can read it.
+		failureStatusMappedFileHandle = mapping;
+	}
+
+	MessageBoxA(nullptr, message, title, MB_OK);
 }
 
 /**
