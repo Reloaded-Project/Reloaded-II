@@ -15,14 +15,14 @@ public partial class NonReloadedProcessPage : ApplicationSubPage
 
     private void Button_Click(object sender, System.Windows.RoutedEventArgs e)
     {
-        var process = ViewModel.ApplicationViewModel.SelectedProcess;
-        if (!process!.HasExited)
+        try
         {
-            using var injector = new ApplicationInjector(ViewModel.ApplicationViewModel.SelectedProcess!);
-            injector.Inject();
-
-            // Exit page.
-            ViewModel.ApplicationViewModel.ChangeApplicationPage(Lib.Models.Model.Pages.ApplicationSubPage.ReloadedProcess);
+            var process = ViewModel.ApplicationViewModel.SelectedProcess;
+            if (process == null || process.HasExited) return;
+            using var injector = new ApplicationInjector(process);
+            if (LoaderInitializationDialog.Run((token, progress) => injector.Inject(token, progress), stopsApplication: false))
+                ViewModel.ApplicationViewModel.ChangeApplicationPage(Lib.Models.Model.Pages.ApplicationSubPage.ReloadedProcess);
         }
+        catch (Exception error) { Errors.HandleException(error); }
     }
 }

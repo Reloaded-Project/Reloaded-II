@@ -7,6 +7,9 @@ namespace Reloaded.Mod.Launcher.Lib.Static;
 /// </summary>
 public static class Actions
 {
+    /// <summary>Optional UI adapter for cancellable application startup.</summary>
+    public static Action<ApplicationLauncher, bool>? LaunchApplicationWithProgress { get; set; }
+
     /// <summary>
     /// The synchronization context to run all CanExecute commands on.
     /// </summary>

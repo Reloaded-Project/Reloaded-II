@@ -183,7 +183,10 @@ public static class Startup
     {
         // Launch the application.
         var launcher = ApplicationLauncher.FromLocationAndArguments(applicationToLaunch, arguments, workingDirectory);
-        launcher.Start(inject);
+        if (Actions.LaunchApplicationWithProgress != null)
+            Actions.LaunchApplicationWithProgress(launcher, inject);
+        else
+            launcher.Start(inject);
     }
     
     private static void PopulateCommandLineArgs()
