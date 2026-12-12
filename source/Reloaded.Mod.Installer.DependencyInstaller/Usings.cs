@@ -1,6 +1,7 @@
 global using NetCoreInstallChecker;
 global using NetCoreInstallChecker.Structs.Config;
 global using NetCoreInstallChecker.Structs.Config.Enum;
+global using NuGet.Versioning;
 global using RedistributableChecker;
 global using System;
 global using System.Collections.Concurrent;
