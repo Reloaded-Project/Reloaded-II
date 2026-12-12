@@ -36,6 +36,8 @@ public static class DependencyInstaller
             "/norestart"
         };
 
+        // Get highest required version of each runtime
+        var required = new Dictionary<(Architecture Arch, FrameworkName Name, int Major, int Minor), NuGetVersion>();
         foreach (var is64Bit in new[] { true, false })
         {
             var architecture = is64Bit ? Architecture.Amd64 : Architecture.x86;
@@ -47,36 +49,50 @@ public static class DependencyInstaller
                 var result = resolver.Resolve(runtimeOptions);
                 foreach (var missingDep in result.MissingDependencies)
                 {
-                    var frameworkDownloader = new FrameworkDownloader(runtimeOptions.GetAllFrameworks()[0].NuGetVersion, missingDep.FrameworkName);
-                    urlSet.Add(new MissingDependency()
-                    {
-                        FriendlyName = $".NET Core {missingDep.Version} {missingDep.FrameworkName} ({architecture})",
-                        Url = await frameworkDownloader.GetDownloadUrlAsync(architecture, Platform.Windows, Format.Executable, false),
-                        Parameters = dotNetCommandLineParams,
-                        NetFrameworkName = missingDep.FrameworkName,
-                        Version = missingDep.Version,
-                        Architecture = architecture
-                    });
+                    var version = missingDep.NuGetVersion;
+                    var key = (architecture, missingDep.FrameworkName, version.Major, version.Minor);
+                    if (!required.TryGetValue(key, out var existing) || version > existing)
+                        required[key] = version;
                 }
             }
         }
 
         // Filter out redundant .NET Runtime when .NET Desktop Runtime exists
-        var groupedDeps = urlSet
-            .Where(dep => dep.NetFrameworkName.HasValue)
-            .GroupBy(dep => new { dep.Version, dep.Architecture });
-
-        foreach (var group in groupedDeps)
+        foreach (var appKey in required.Keys.Where(x => x.Name == FrameworkName.App).ToArray())
         {
-            var depsInGroup = group.ToList();
-            var hasDesktopRuntime = depsInGroup.Any(dep => dep.NetFrameworkName == FrameworkName.WindowsDesktop);
-            var appRuntimeDeps = depsInGroup.Where(dep => dep.NetFrameworkName == FrameworkName.App).ToList();
+            var desktopKey = (appKey.Arch, FrameworkName.WindowsDesktop, appKey.Major, appKey.Minor);
+            if (!required.TryGetValue(desktopKey, out var desktopVersion))
+                continue;
 
-            if (hasDesktopRuntime && appRuntimeDeps.Any())
+            if (required[appKey] > desktopVersion)
+                required[desktopKey] = required[appKey];
+
+            required.Remove(appKey);
+        }
+
+        // Fetch once per runtime in parallel
+        var latestPatches = new Dictionary<(FrameworkName Name, int Major, int Minor), Task<NuGetVersion>>();
+        foreach (var dependency in required)
+        {
+            var (_, frameworkName, major, minor) = dependency.Key;
+            if (!latestPatches.ContainsKey((frameworkName, major, minor)))
+                latestPatches[(frameworkName, major, minor)] = new FrameworkDownloader(dependency.Value, frameworkName).GetLatestPatchAsync();
+        }
+
+        foreach (var dependency in required)
+        {
+            var (architecture, frameworkName, major, minor) = dependency.Key;
+            var version = await latestPatches[(frameworkName, major, minor)] ?? dependency.Value;
+            var frameworkDownloader = new FrameworkDownloader(version, frameworkName);
+            urlSet.Add(new MissingDependency()
             {
-                foreach (var redundantDep in appRuntimeDeps)
-                    urlSet.Remove(redundantDep);
-            }
+                FriendlyName = $".NET Core {version} {frameworkName} ({architecture})",
+                Url = await frameworkDownloader.GetDownloadUrlAsync(architecture, Platform.Windows, Format.Executable, false),
+                Parameters = dotNetCommandLineParams,
+                NetFrameworkName = frameworkName,
+                Version = version.ToString(),
+                Architecture = architecture
+            });
         }
 
         // Also check for C++ Runtime.
