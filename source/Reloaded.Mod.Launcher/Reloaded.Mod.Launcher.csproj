@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net9.0-windows</TargetFramework>
+    <RuntimeFrameworkVersion>9.0.8</RuntimeFrameworkVersion>
+    <RollForward>Minor</RollForward>
     <LangVersion>preview</LangVersion>
     <UseWPF>true</UseWPF>
     <AssemblyName>Reloaded-II</AssemblyName>
