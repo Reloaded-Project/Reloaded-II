@@ -18,7 +18,7 @@
 
     <!-- Splash Screen: Progress Messages -->
     <sys:String x:Key="SplashCreatingDefaultConfig">Створення стандартного конфігу</sys:String>
-    <sys:String x:Key="SplashCleaningConfigurations">Видалення конфігу програми/завантажувача/мода</sys:String>
+    <sys:String x:Key="SplashCleaningConfigurations">Очищення конфігурації програми/завантажувача/модів</sys:String>
     <sys:String x:Key="SplashPreparingResources">Налаштування ресурсів</sys:String>
     <sys:String x:Key="SplashLoadCompleteIn">Завантаження завершиться через</sys:String>
     <sys:String x:Key="SplashCreatingTemplates">Створення шаблонів</sys:String> <!-- Unused as of 1.8.0 -->
@@ -37,10 +37,10 @@
     <sys:String x:Key="AddAppLocation">Розташування EXE-файлу</sys:String>
     <sys:String x:Key="AddAppArguments">Аргументи командного рядка</sys:String>
 
-    <sys:String x:Key="AddAppAdvancedOptions">Продвинуті інструменти та налаштування</sys:String>
+    <sys:String x:Key="AddAppAdvancedOptions">Продвинуті інструменти та алаштування</sys:String>
     <sys:String x:Key="AddAppCreateShortcut">Створити ярлик</sys:String>
     <sys:String x:Key="AddAppAutoInject">Автоін'єкція</sys:String>
-    <sys:String x:Key="AddAppAutoInjectMessage">Нотатка: Хоча автоін'єкція присутня, її не рекомендується використовувати, оскільки нема гарантії, що моди запустять код до запуску програми.&#x0a;Натомість просимо використовувати «Запустити програму» з Reloaded або метод «Завантажувач DLL», який описаний у документації на GitHub.&#x0a;Будь ласка, не повідомляйте про баги модів, які не працюють у режимі автоін'єкції.</sys:String>
+    <sys:String x:Key="AddAppAutoInjectMessage">Нотатка: Хоча автоін'єкція присутня, її не рекомендується використовувати, оскільки нема гарантії, що моди запустять код до запуску програми.&#x0a;Натомість просимо використовувати «Запустити програму» з Reloaded або метод «Завантажувач DLL», який описаний у документації на GitHub.&#x0a;Будь ласка, не повідомляйте про баги тих модів, які не використовують автоін'єкцію.</sys:String>
 
     <sys:String x:Key="AddAppExecutableTitle">Виберіть програму, для якої хочете створити конфігурацію.</sys:String>
     <sys:String x:Key="AddAppExecutableFilter">EXE-файл програми</sys:String>
@@ -78,19 +78,19 @@
     <sys:String x:Key="MessageCreateModNonUniqueId">ID для мода, який ви створюєте, — неунікальний.&#x0a;Будь ласка, створіть унікальний ID.</sys:String>
 
     <!-- Mod Loader Settings -->
-    <sys:String x:Key="LoaderSettingsCleanup">Видалити конфігурацію</sys:String>
+    <sys:String x:Key="LoaderSettingsCleanup">Очистити конфігурацію</sys:String>
     <sys:String x:Key="LoaderSettingsCleanupWarning">Ця операція виконує очищення різних конфігурацій (програм, модів тощо).&#x0a;Очищення включає, зокрема, видалення неіснуючих модів зі списку залежностей мода.&#x0a;Зверніть увагу: якщо у вас відсутні якісь залежності, підтримувані програми тощо, їх буде видалено з файлів конфігурації.</sys:String>
-    <sys:String x:Key="LoaderSettingsCleanupComplete">Видалення завершено</sys:String>
+    <sys:String x:Key="LoaderSettingsCleanupComplete">Очищення завершено</sys:String>
 
     <sys:String x:Key="LoaderSettingsAppsInstalled">Встановлені програми:</sys:String>
     <sys:String x:Key="LoaderSettingsModsInstalled">Встановлені моди:</sys:String>
-    <sys:String x:Key="LoaderSettingsCompileDate">Скомпільовано на:</sys:String>
-    <sys:String x:Key="LoaderSettingsAndDocumentation">Посібник користувача + документ.</sys:String>
-    <sys:String x:Key="LoaderSettingsCopyright">Reloaded II — це ПЗ із безкоштовною ліцензією під GNU GPL V3</sys:String>
+    <sys:String x:Key="LoaderSettingsCompileDate">Дата компіляції:</sys:String>
+    <sys:String x:Key="LoaderSettingsAndDocumentation">Посібник користувача + документація</sys:String>
+    <sys:String x:Key="LoaderSettingsCopyright">Reloaded II — це вільне програмне забезпечення під ліцензією GNU GPL v3</sys:String>
     <sys:String x:Key="LoaderSettingsEnableAutomaticUpdates">Автоматичні оновлення</sys:String>
     <sys:String x:Key="LoaderSettingsShowConsole">Показувати консоль</sys:String>
     <sys:String x:Key="LoaderSettingsLoadAsynchronously">Асинхронне завантаження</sys:String>
-    <sys:String x:Key="LoaderSettingsWarning">Reloaded — це потужне ПЗ для виконання редагованого коду.&#x0a;Користуйтеся на власний ризик. </sys:String>
+    <sys:String x:Key="LoaderSettingsWarning">Reloaded — це потужне ПЗ для виконання довільного/редагованого коду.&#x0a;Користуйтеся на власний ризик.</sys:String>
 
     <!-- Application Entry -->
     <sys:String x:Key="TitleApplication">Центр програм</sys:String>
@@ -104,7 +104,7 @@
     <sys:String x:Key="FirstLaunchLineTwo">Перед початком ви можете розглянути наступні посилання:</sys:String>
     <sys:String x:Key="FirstLaunchLineDocumentation">Документація</sys:String>
     <sys:String x:Key="FirstLaunchLineUserguide">Посібник користувача</sys:String>
-    <sys:String x:Key="FirstLaunchLineThree">Пізніше ви зможете їх знайти у вкладці «Налаштування завантажувача модів».</sys:String>
+    <sys:String x:Key="FirstLaunchLineThree">Пізніше ви зможете їх знайти у вкладці «Налаштувати завантажувач модів».</sys:String>
 
     <!-- Dialogs -->
     <sys:String x:Key="MessageBoxButtonOK">Гаразд</sys:String>
@@ -115,7 +115,7 @@
     <sys:String x:Key="NonReloadedProcessMessageOne">Reloaded не керує цим процесом.</sys:String>
     <sys:String x:Key="NonReloadedProcessMessageTwo">Ви можете завантажити Reloaded натиснувши кнопку внизу.</sys:String>
     <sys:String x:Key="NonReloadedProcessInject">Ін'єктувати</sys:String>
-    <sys:String x:Key="NonReloadedProcessInjectWarning">Нотатка: Не всі моди можуть функціонувати, як очікується, якщо вони завантажені, коли програма працює і не призупинена. Будь ласка, не повідомляйте про баги модів, які не працюють під час використання цієї функції.</sys:String>
+    <sys:String x:Key="NonReloadedProcessInjectWarning">Нотатка: Не всі моди можуть функціонувати, як очікується, якщо вони завантажені, коли програма працює і не призупинена. Будь ласка, не повідомляйте про баги модів, які працюють, не використовуючи цю функцію.</sys:String>
 
     <!-- Reloaded Process -->
     <sys:String x:Key="TitleReloadedProcess">Процес Reloaded</sys:String>
@@ -136,7 +136,7 @@
 
     <!-- Obsolete as of 1.12.0 onwards -->
     <sys:String x:Key="LoadModSetIncompatibleTitle">Повідомлення щодо сумісності</sys:String>
-    <sys:String x:Key="LoadModSetIncompatibleMessage">У вас увімкнені моди не мають позначки сумісності з вашою програмою:</sys:String>
+    <sys:String x:Key="LoadModSetIncompatibleMessage">У вас увімкнено моди, не позначені як сумісні з вашою програмою:</sys:String>
     <sys:String x:Key="LoadModSetIncompatibleMessage2">Натискання «Гаразд» увімкне ці моди для вашої програми, а натискання «Скасувати» — вимкне їх.</sys:String>
 
     <!-- Reloaded Process -->
@@ -186,9 +186,9 @@
 
     <!-- Fetch Nuget Dialog | Obsolete since 1.12.0 but some strings still used. -->
     <sys:String x:Key="FetchNugetTitle">Завантажити пакети</sys:String>
-    <sys:String x:Key="FetchNugetMessage">Наступні пакети будуть встановлені:</sys:String>
+    <sys:String x:Key="FetchNugetMessage">Наступні пакети не будуть встановлені:</sys:String>
     <sys:String x:Key="FetchNugetNotFoundMessage">Наступні пакети не знайдено:</sys:String>
-    <sys:String x:Key="FetchNugetNotFoundAdvice">Вам потрібно знайти їх самостійно:/</sys:String>
+    <sys:String x:Key="FetchNugetNotFoundAdvice">Вам потрібно знайти їх самостійно :/</sys:String>
 
     <!-- Startup Failure -->
     <sys:String x:Key="FailedToLaunchTitle">Йойки!</sys:String>
@@ -212,7 +212,7 @@
     <sys:String x:Key="AppSelectionQuestion">Хочете обрати програму самостійно?</sys:String>
 
     <!-- WMI Administrator Message -->
-    <sys:String x:Key="RunAsAdminMessage">Вам потрібно запустити цю програму з правами адміністратора.&#x0a;Вони потрібні, щоб програма могла отримувати інформацію про запуски та виходи з Інструменту керування Windows.&#x0a;Розробникам: Запускайте ваші улюблені IDE (наприклад Visual Studio), як адмін. </sys:String>
+    <sys:String x:Key="RunAsAdminMessage">Вам потрібно запустити цю програму з правами адміністратора.&#x0a;Вони потрібні, щоб програма могла отримувати інформацію про запуски та виходи з Інструменту керування Windows.&#x0a;Розробникам: Запускайте ваші улюблені IDE (наприклад Visual Studio), як адмін.</sys:String>
 
     <!-- Configure Mod Dialog -->
     <sys:String x:Key="ConfigureModDialogTitle">Налаштувати мод</sys:String>
@@ -224,8 +224,8 @@
     <sys:String x:Key="ErrorPathNullOrEmpty">Шлях до цієї програми недійсний або пустий. Будь ласка, полагодьте шлях.</sys:String>
     <sys:String x:Key="ErrorFailedToGetDirectoryOfMod">Не вдалося видалити мод, оскільки не знайдено його директорію.</sys:String>
     <sys:String x:Key="ErrorFailedToGetDirectoryOfApplication">Не вдалося видалити програму, оскільки не знайдено її директорію.</sys:String>
-    <sys:String x:Key="ErrorLoaderNotFound">не знайдено. Причиною може бути те, що антивірус видаляє та/або ламає зміни у репозиторії GitHub.</sys:String> <!-- Loader DLL Name displays before this message -->
-    <sys:String x:Key="ErrorFailedToStartProcess">Не вдалося запустити процес. Зазвичай це відбувається через одну з трьох причин:&#x0a;- Шлях до EXE хибний (можливо, ви змінили його розташування).&#x0a;- Програму налаштовано запускатись від імені адміна (ПКМ -> Властивості), але Reloaded запущено в звичайному режимі.&#x0a;3. Перешкоди, наприклад, від антивіруса. Перевірте лоґи.&#x0a;Такі помилки отримано від вашої ОС: </sys:String>
+    <sys:String x:Key="ErrorLoaderNotFound">не знайдено. Можливо, його видалив антивірус та/або в репозиторії GitHub відбулися несумісні зміни.</sys:String> <!-- Loader DLL Name displays before this message -->
+    <sys:String x:Key="ErrorFailedToStartProcess">Не вдалося запустити процес. Зазвичай це відбувається через одну з трьох причин:&#x0a;- Шлях до EXE хибний (можливо, ви змінили його розташування).&#x0a;- Програму налаштовано запускатись від імені адміна (ПКМ -> Властивості), але Reloaded запущено в звичайному режимі.&#x0a;- Перешкоди, наприклад, від антивіруса. Перевірте лоґи.&#x0a;Такі помилки отримано від вашої ОС: </sys:String>
     <sys:String x:Key="ErrorDllInjectionFailed">Не вдалося ін'єктувати DLL в процес програми.</sys:String>
     <sys:String x:Key="ErrorPathToApplicationInvalid">Reloaded не може знайти EXE-файл цієї програми.
 Оновіть його розташування у «Редагувати програму» -> «Оновлення».
@@ -246,7 +246,7 @@
     <!-- Missing Dependencies Dialog -->
     <sys:String x:Key="MissingDependenciesTitle">Відсутні вимоги (requirements)</sys:String>
     <sys:String x:Key="MissingDependenciesText">Схоже, що деякі вимоги для роботи Reloaded відсутні на вашому пристрої. Лаунчер знайшов наступні відсутні вимоги: </sys:String>
-    <sys:String x:Key="MissingDependenciesText2">Будь ласка, завантажте зазначені вимоги і закрийте це вікно.</sys:String>
+    <sys:String x:Key="MissingDependenciesText2">Будь ласка, завантажте зазаначені вимоги і закрийте це вікно.</sys:String>
 
     <!-- Categories: Main Menu Screen -->
     <sys:String x:Key="AppCategoryMain">Головне</sys:String>
@@ -270,7 +270,7 @@
 
     <!-- Update 1.7.9: Wine Compatibility Notes -->
     <sys:String x:Key="WineCompatibilityNoticeTitle">Повідомлення сумісності з Wine</sys:String>
-    <sys:String x:Key="WineCompatibilityNoticeText">Схоже, що ви намагаєтесь запустити програму через Reloaded зсередини Wine.&#x0a;Скоріш за все, ця операція провалиться, тому що цій програмі потрібні спеціальні прийоми для запуску або ізоляції (наприклад,&#x0a;&#x0a;окремий префікс Wine), що запобігає ін'єкції DLL. Для запуску у Wine рекомендується встановити ASI Loader (див. меню «Редагувати програму») і запускати гру поза лаунчером.&#x0a;Зверніть увагу, що Reloaded не часто тестується у Wine.</sys:String>
+    <sys:String x:Key="WineCompatibilityNoticeText">Схоже, що ви намагаєтесь запустити програму через Reloaded зсередини Wine.&#x0a;Скоріш за все, ця операція провалиться, тому що цій програмі потрібні спеціальні прийоми для запуску або ізоляції (наприклад, окремий префікс Wine), що запобігає ін'єкції DLL.&#x0a;&#x0a;Для запуску у Wine рекомендується встановити ASI Loader (див. меню «Редагувати програму») і запускати гру поза лаунчером.&#x0a;Зверніть увагу, що Reloaded не часто тестується у Wine.</sys:String>
     <sys:String x:Key="WineCompatibilityNoticeOk">Все одно спробувати</sys:String>
 
     <!-- Update 1.8.0: Configuration -->
@@ -342,7 +342,7 @@
     <!-- Update 1.12.0: Extended Edit Mod -->
     <sys:String x:Key="CreateModDialogDescriptionShort">Опис</sys:String>
 
-    <sys:String x:Key="EditModStepMain">Звичайні деталі</sys:String>
+    <sys:String x:Key="EditModStepMain">Загальні відомості</sys:String>
     <sys:String x:Key="EditModStepDependencies">Залежності мода</sys:String>
     <sys:String x:Key="EditModStepUpdates">Підтримка оновлень</sys:String>
     <sys:String x:Key="EditModStepComplete">Завершення</sys:String>
@@ -353,7 +353,7 @@
     <sys:String x:Key="EditModUniversalModDescription">Якщо ввімкнуто, мод буде видимий для всіх програм.</sys:String>
 
     <sys:String x:Key="EditModLibrary">Бібліотека</sys:String>
-    <sys:String x:Key="EditModLibraryDescription">Якщо ввімкнуто, користувач не зможе активувати мод безпосередньо, а лише, як залежність.</sys:String>
+    <sys:String x:Key="EditModLibraryDescription">Якщо ввімкнуто, користувач не зможе активувати мод безпосередньо, а лише як залежність.</sys:String>
 
     <sys:String x:Key="EditModSave">Зберегти</sys:String>
     <sys:String x:Key="EditModAppsDescription">Виберіть програми, для яких має бути доступний мод.</sys:String>
@@ -361,7 +361,7 @@
     <sys:String x:Key="EditModMetadataNameTooltip">Назва JSON-файлу метаданих. Змініть це лише,&#x0a;якщо ви випускаєте декілька модів на одній сторінці.</sys:String>
 
     <!-- Update 1.12.0: Extended Application Configuration -->
-    <sys:String x:Key="ConfigureModsRightClickAdvice">Натисніть ПКМ по мода для додаткових опцій</sys:String>
+    <sys:String x:Key="ConfigureModsRightClickAdvice">Натисніть ПКМ на мод для додаткових опцій</sys:String>
 
     <!-- Update 1.12.0: Create Mod Dialog -->
     <sys:String x:Key="CreateModDialogIdDesc1">Унікальний ID мода</sys:String>
@@ -432,7 +432,7 @@
     <sys:String x:Key="PackageDownloaderDownloadingDependencies">Завантаження залежностей</sys:String>
 
     <!-- Update 1.12.0: Extended Download Mods Menu -->
-    <sys:String x:Key="DownloadPackagesSource">Джерела</sys:String>
+    <sys:String x:Key="DownloadPackagesSource">Джерело</sys:String>
     <sys:String x:Key="DownloadPackagesAll">Усі джерела</sys:String>
 
     <!-- Update 1.12.0: Extended Edit Application -->
@@ -507,7 +507,7 @@
     <sys:String x:Key="ConfiguratorBtnDecrementDescription">Віднімає 1 від поточного значення елемента інтерфейсу.</sys:String>
 
     <sys:String x:Key="ConfiguratorBtnModifierName">Модифікатор</sys:String>
-    <sys:String x:Key="ConfiguratorBtnModifierDescription">Дозволяє змінювати поведінку деяких елементів інтерфейсу.&#x0a;e.g. Мод+Уверх для змінення порядку модів.</sys:String>
+    <sys:String x:Key="ConfiguratorBtnModifierDescription">Дозволяє змінювати поведінку деяких елементів інтерфейсу.&#x0a;Наприклад, Мод+Уверх для змінення порядку модів.</sys:String>
 
     <sys:String x:Key="ConfiguratorStickHorizontalStickToLeftRightName">Меню вліво/вправо (Стік)</sys:String>
     <sys:String x:Key="ConfiguratorStickHorizontalStickToLeftRightDescription">Переміщує по меню вліво/вправо.</sys:String>
@@ -534,7 +534,7 @@
     
     <sys:String x:Key="WineCompatibilityNoticeList_1">Гра запуститься з тією самою конфігурацією Wine/Proton, що й цей лаунчер.</sys:String>
 
-    <sys:String x:Key="WineCompatibilityNoticeList_2_1">Якщо це небажано,</sys:String>
+    <sys:String x:Key="WineCompatibilityNoticeList_2_1">- Якщо це небажано,</sys:String>
     <sys:String x:Key="WineCompatibilityNoticeList_2_2">розгорніть ASI Loader</sys:String> <!-- Hyperlink-->
     <sys:String x:Key="WineCompatibilityNoticeList_2_3">і запустіть гру поза лаунчером.</sys:String>
 
