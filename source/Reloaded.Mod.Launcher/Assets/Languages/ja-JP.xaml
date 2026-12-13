@@ -233,7 +233,7 @@
 - アプリケーションフォルダを移動した。
 - アップデート後にアプリフォルダが移動された（GamePass / UWPなどで発生する可能性があります）。</sys:String>
     <sys:String x:Key="ErrorCheckUpdatesFailed">アップデートの確認に失敗しました。GitHubからの一時的なアクセス制限（レートリミット）を受けているか、インターネットに接続されていない可能性があります。</sys:String>
-    <sys:String x:Key="ErrorGetProcAddress32Failed">警告：おそらくx86（32bit）版の .NET Core が不足しているため、32bitアプリケーションが動作しません。&#x0a;ダウンロードページに記載されている動作要件を再確認してください。&#x0a;実際のエラー：x86用の GetProcAddress アドレスの取得に失敗しました。</sys:String>
+    <sys:String x:Key="ErrorGetProcAddress32Failed">警告：おそらくx86（32bit）版の .NET が不足しているため、32bitアプリケーションが動作しません。&#x0a;ダウンロードページに記載されている動作要件を再確認してください。&#x0a;実際のエラー：x86用の GetProcAddress アドレスの取得に失敗しました。</sys:String>
 
     <!-- Asi Loader -->
     <sys:String x:Key="AsiLoaderInstall">ASIローダーを配置する</sys:String>

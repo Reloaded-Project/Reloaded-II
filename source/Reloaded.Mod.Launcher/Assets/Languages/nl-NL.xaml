@@ -220,7 +220,7 @@ Dit kan voorkomen omdat:
 - Je de applicatie folder hebt verplaatst.
 - De App folder was verplaatst na een update (dit kan gebeuren met GamePass/UWP).</sys:String>
     <sys:String x:Key="ErrorCheckUpdatesFailed">Gefaald om te controleren voor updates. We worden momenteel begrenst door GitHub or zijn niet verbonden met het internet.</sys:String>
-    <sys:String x:Key="ErrorGetProcAddress32Failed" xml:space="preserve">Waarschuwing: Je mist waarschijnlijk de x86 versie van .NET Core, 32-bit applicatie zullen niet werken.&#x0a;Bekijk opnieuw de benodigdheden op de download pagina.&#x0a;Echte Error: Gefaald om het adres van GetProcAddress for x86 te verkrijgen.</sys:String>
+    <sys:String x:Key="ErrorGetProcAddress32Failed" xml:space="preserve">Waarschuwing: Je mist waarschijnlijk de x86 versie van .NET, 32-bit applicatie zullen niet werken.&#x0a;Bekijk opnieuw de benodigdheden op de download pagina.&#x0a;Echte Error: Gefaald om het adres van GetProcAddress for x86 te verkrijgen.</sys:String>
 
     <!-- Asi Loader -->
     <sys:String x:Key="AsiLoaderInstall">ASI Loader Opstellen</sys:String>

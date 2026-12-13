@@ -10,7 +10,7 @@ using Environment = Reloaded.Mod.Shared.Environment;
 namespace Reloaded.Mod.Loader;
 
 /// <summary>
-/// Provides an entry point to this .NET Core application for the native C++ bootstrapper.
+/// Provides an entry point to this .NET application for the native C++ bootstrapper.
 /// </summary>
 // ReSharper disable UnusedMember.Global
 public static class EntryPoint

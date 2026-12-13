@@ -217,7 +217,7 @@
     <sys:String x:Key="ErrorDllInjectionFailed">Error al inyectar el archivo DLL en el proceso de la aplicación.</sys:String>
     <sys:String x:Key="ErrorPathToApplicationInvalid">La ruta de la aplicación a iniciar no es válida. Revisa la configuración de la aplicación.</sys:String>
     <sys:String x:Key="ErrorCheckUpdatesFailed">No se han podido buscar actualizaciones. O GitHub está limitando nuestras conexiones, o no estás conectado a Internet.</sys:String>
-    <sys:String x:Key="ErrorGetProcAddress32Failed">Advertencia: es probable que no tengas instalada la versión x86 de .NET Core, por lo que las aplicaciones de 32 bits no funcionarán.&#x0a;Revisa la lista de requisitos en la página de descarga.&#x0a;Error real: No se ha podido obtener la dirección de GetProcAddress para un formato x86.</sys:String>
+    <sys:String x:Key="ErrorGetProcAddress32Failed">Advertencia: es probable que no tengas instalada la versión x86 de .NET, por lo que las aplicaciones de 32 bits no funcionarán.&#x0a;Revisa la lista de requisitos en la página de descarga.&#x0a;Error real: No se ha podido obtener la dirección de GetProcAddress para un formato x86.</sys:String>
 
     <!-- Asi Loader -->
     <sys:String x:Key="AsiLoaderInstall">Implementar cargador ASI</sys:String>

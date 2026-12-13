@@ -168,7 +168,7 @@ bool load_reloaded(ReloadedPaths& reloadedPaths)
 
 	// Load runtime and execute our method.
 	if (!CLR->load_runtime(reloadedPaths.runtimeConfigPath))
-		throw std::exception("Failed to load .NET Core Runtime");
+		throw std::exception("Failed to load .NET Runtime");
 
 	const string_t typeName = L"Reloaded.Mod.Loader.EntryPoint, Reloaded.Mod.Loader";
 	const string_t methodName = L"Initialize";

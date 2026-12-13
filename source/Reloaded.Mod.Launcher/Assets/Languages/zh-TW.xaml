@@ -220,7 +220,7 @@
 - 您已移動您的應用程式資料夾。
 - 應用程式資料夾已在更新後移動 (可能發生在GamePass/UWP)。</sys:String>
     <sys:String x:Key="ErrorCheckUpdatesFailed">無法檢查更新。我們可能被 GitHub 規限，或者沒有連接網際網路。</sys:String>
-    <sys:String x:Key="ErrorGetProcAddress32Failed">警告: 您可能缺少 .NET Core 的 x86 版本，32 位元應用程式將無法運作。&#x0a;請重新檢查下載頁面上列出的需求。&#x0a;實際錯誤: 無法獲取 x86 的 GetProcAddress 的地址。</sys:String>
+    <sys:String x:Key="ErrorGetProcAddress32Failed">警告: 您可能缺少 .NET 的 x86 版本，32 位元應用程式將無法運作。&#x0a;請重新檢查下載頁面上列出的需求。&#x0a;實際錯誤: 無法獲取 x86 的 GetProcAddress 的地址。</sys:String>
 
     <!-- Asi Loader -->
     <sys:String x:Key="AsiLoaderInstall">部署 ASI Loader</sys:String>

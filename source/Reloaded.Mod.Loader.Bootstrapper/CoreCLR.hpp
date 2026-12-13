@@ -17,7 +17,7 @@ class CoreCLR
 		~CoreCLR() = default;
 
 		/**
-		 * \brief Initializes and starts the .NET Core runtime.
+		 * \brief Initializes and starts the .NET runtime.
 		 * \param runtime_config_path The full path to the runtimeconfig file for the assembly to be loaded *.runtimeconfig.json
 		 * \return True if the operation succeeded, else false.
 		 */

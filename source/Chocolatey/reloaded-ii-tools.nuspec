@@ -21,13 +21,13 @@
     <description>
 # Description
 
-This is a set of .NET Core self contained tools for working with Reloaded-II. Specifically, building mods and various tasks of automation.
+This is a set of .NET self contained tools for working with Reloaded-II. Specifically, building mods and various tasks of automation.
 
 ## List of Tools
 NuGetConverter: Converts Reloaded-II mods and/or zips to NuGet packages.
 
 ## NuGetConverter
-.NET Core Self Contained Tool that creates NuGet packages for Reloaded-II
+.NET Self Contained Tool that creates NuGet packages for Reloaded-II
 	
 This is a tiny self-contained .NET 5 commandline utility created to convert [Reloaded-II](https://github.com/Reloaded-Project/Reloaded-II) mods into redistributable NuGet packages. 
 

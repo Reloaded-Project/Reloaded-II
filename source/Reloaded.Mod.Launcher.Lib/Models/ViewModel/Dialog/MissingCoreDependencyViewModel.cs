@@ -4,7 +4,7 @@ using Reloaded.Mod.Installer.DependencyInstaller.IO;
 namespace Reloaded.Mod.Launcher.Lib.Models.ViewModel.Dialog;
 
 /// <summary>
-/// ViewModel for displaying a list of missing .NET Core Dependencies.
+/// ViewModel for displaying a list of missing .NET Dependencies.
 /// </summary>
 public class MissingCoreDependencyDialogViewModel : ObservableObject
 {
