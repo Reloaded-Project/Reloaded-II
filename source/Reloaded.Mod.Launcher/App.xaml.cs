@@ -33,6 +33,15 @@ public partial class App : Application
             return;
         }
         
+        // Hey... don't use the 32-bit exe on 64-bit :P
+        if (!Is64BitProcess && Is64BitOperatingSystem)
+        {
+            System.Windows.MessageBox.Show("You launched Reloaded-II32.exe on a 64-bit OS\nPlease use Reloaded-II.exe instead.",
+                                           "Wrong Reloaded-II Executable", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Application.Current.Shutdown(0);
+            return;
+        }
+
         SetupResources();
 
         // Common Commandline Argument Handler
