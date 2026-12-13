@@ -17,7 +17,21 @@
 
         <Grid.Resources>
             <!-- Layout properties -->
-            <GridLength x:Key="LeftPanelWidth">250</GridLength>
+            <GridLength x:Key="DetailsPanelWidth">250</GridLength>
+
+            <SolidColorBrush x:Key="ListSectionHeaderBrush" Color="{DynamicResource TextColor}" Opacity="0.07"/>
+
+            <Style x:Key="ListSectionBorder" TargetType="{x:Type Border}">
+                <Setter Property="Background" Value="Transparent"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderColorDarkBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+            </Style>
+
+            <Style x:Key="ListSectionSearchBorder" TargetType="{x:Type Border}">
+                <Setter Property="Background" Value="{DynamicResource BackgroundColorBrush}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource BorderColorDarkBrush}"/>
+                <Setter Property="BorderThickness" Value="1"/>
+            </Style>
 
             <!-- Sort the mod list -->
             <CollectionViewSource x:Key="SortedMods" Source="{Binding ModConfigService.Items, UpdateSourceTrigger=PropertyChanged}" IsLiveSortingRequested="True" IsLiveFilteringRequested="True">
@@ -38,10 +52,132 @@
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*"/>
-                <ColumnDefinition Width="{DynamicResource LeftPanelWidth}"/>
+                <ColumnDefinition Width="{DynamicResource DetailsPanelWidth}"/>
             </Grid.ColumnDefinitions>
 
             <!-- Left Side. -->
+            <Grid Margin="{DynamicResource PanelMargin}" Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="3*"/>
+                    <RowDefinition Height="2*"/>
+                </Grid.RowDefinitions>
+
+                <Border Grid.Row="0"
+                        Margin="0,0,0,10"
+                        Style="{DynamicResource ListSectionBorder}">
+                    <DockPanel>
+
+                        <Border DockPanel.Dock="Top" Background="{DynamicResource ListSectionHeaderBrush}" Padding="{DynamicResource PanelMargin}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Left"
+                                        Style="{DynamicResource UnpaddedButton}"
+                                        Padding="15,0"
+                                        Margin="0,0,10,0"
+                                        MinWidth="60"
+                                        Content="{DynamicResource AddAppNewButton}"
+                                        Click="New_Click"/>
+
+                                <Button DockPanel.Dock="Left"
+                                        Style="{DynamicResource UnpaddedButton}"
+                                        Padding="15,0"
+                                        Margin="0,0,10,0"
+                                        MinWidth="60"
+                                        Content="{DynamicResource CreateModPackTitle}"
+                                        Command="{Binding CreateModPackCommand}"/>
+
+                                <Border Style="{DynamicResource ListSectionSearchBorder}">
+                                    <TextBox x:Name="ModsFilter"
+                                             Style="{DynamicResource TextboxWithPlaceholder}"
+                                             Margin="8,2"
+                                             Tag="{DynamicResource ModManagerSearchMods}"
+                                             AutomationProperties.Name="{DynamicResource ModManagerSearchMods}"
+                                             TextChanged="ModsFilter_TextChanged"
+                                             HorizontalContentAlignment="Left"/>
+                                </Border>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- List of Mods -->
+                        <ListView HorizontalAlignment="Stretch"
+                                  ItemsSource="{Binding Source={StaticResource SortedMods}}"
+                                  SelectedItem="{Binding SelectedModTuple, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                  ToolTip="{DynamicResource ModManagerSelectMod}"
+                                  SelectionChanged="ListView_SelectionChanged"
+                                  SelectionMode="Single"
+                                  VerticalAlignment="Stretch"
+                                  VerticalContentAlignment="Top"
+                                  BorderBrush="{x:Null}">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Config.ModDisplayName}" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="{DynamicResource ListEntryItemMarginSmall}"/>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </DockPanel>
+                </Border>
+
+                <Border Grid.Row="1"
+                        Style="{DynamicResource ListSectionBorder}">
+                    <DockPanel>
+
+                        <Border DockPanel.Dock="Top" Background="{DynamicResource ListSectionHeaderBrush}" Padding="{DynamicResource PanelMargin}">
+                            <Border Style="{DynamicResource ListSectionSearchBorder}">
+                                <TextBox x:Name="AppsFilter"
+                                         Style="{DynamicResource TextboxWithPlaceholder}"
+                                         Margin="8,2"
+                                         Tag="{DynamicResource ModManagerSearchApps}"
+                                         AutomationProperties.Name="{DynamicResource ModManagerSearchApps}"
+                                         TextChanged="AppsFilter_TextChanged"
+                                         HorizontalContentAlignment="Left"/>
+                            </Border>
+                        </Border>
+
+                        <ListView ToolTip="{DynamicResource ModManagerSelectApp}"
+                                  ItemsSource="{Binding Source={StaticResource SortedApps}}"
+                                  HorizontalAlignment="Stretch"
+                                  VerticalAlignment="Stretch"
+                                  VerticalContentAlignment="Top"
+                                  BorderBrush="{x:Null}">
+                            <ListView.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <CheckBox IsChecked="{Binding Enabled}"
+                                                  Style="{DynamicResource DefaultCheckBox}"
+                                                  Height="{DynamicResource ListEntryCheckboxHeightSmall}"
+                                                  HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"
+                                                  Margin="{DynamicResource ListEntryItemMarginSmall}" />
+
+                                        <TextBlock VerticalAlignment="Center"
+                                                   HorizontalAlignment="Center"
+                                                   Margin="{DynamicResource ListEntryItemMarginSmall}">
+                                            <TextBlock.Style>
+                                                <Style TargetType="{x:Type TextBlock}">
+                                                    <Setter Property="Text">
+                                                        <Setter.Value>
+                                                            <MultiBinding StringFormat="{}{0} ({1})">
+                                                                <Binding Path="Generic.AppName" />
+                                                                <Binding Path="Generic.AppId" />
+                                                            </MultiBinding>
+                                                        </Setter.Value>
+                                                    </Setter>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Generic.AppName, UpdateSourceTrigger=PropertyChanged}" Value="">
+                                                            <Setter Property="Text" Value="{Binding Generic.AppId, UpdateSourceTrigger=PropertyChanged}" />
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </TextBlock.Style>
+                                        </TextBlock>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListView.ItemTemplate>
+                        </ListView>
+                    </DockPanel>
+                </Border>
+            </Grid>
+
+            <!-- Right Side. -->
             <ScrollViewer Margin="{DynamicResource PanelMargin}" Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" VerticalScrollBarVisibility="Auto">
                 <StackPanel>
 
@@ -65,42 +201,19 @@
                         </Viewbox>
                     </Border>
 
-                    <!-- Add / Delete Mod -->
-                    <Grid Margin="{DynamicResource CommonItemVerticalMargin}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="*"/>
-                        </Grid.ColumnDefinitions>
-
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                            <RowDefinition Height="Auto"/>
-                        </Grid.RowDefinitions>
-
-
-                        <Button Grid.Row="0"
-                                Grid.Column="0"
-                                Style="{DynamicResource UnpaddedStretchedButton}"
-                                Content="{DynamicResource ModManagerContextEdit}" 
-                                Margin="0"
+                    <StackPanel Margin="{DynamicResource CommonItemVerticalMargin}">
+                        <Button Style="{DynamicResource UnpaddedStretchedButton}"
+                                Content="{DynamicResource ModManagerContextEdit}"
                                 Command="{Binding EditModCommand}"/>
 
-                        <Button Grid.Row="2"
-                                Grid.Column="1"
-                                Style="{DynamicResource UnpaddedStretchedButton}"
-                                Content="{DynamicResource ModManagerContextPublish}" 
-                                Margin="0"
+                        <Button Style="{DynamicResource UnpaddedStretchedButton}"
+                                Content="{DynamicResource ModManagerContextPublish}"
                                 Command="{Binding PublishModCommand}"/>
 
-                        <Button Grid.Column="1"
-                                Grid.Row="3"
-                                Margin="0"
-                                Style="{DynamicResource UnpaddedStretchedGridButton}"
-                                Content="{DynamicResource AddAppDeleteButton}" 
+                        <Button Style="{DynamicResource UnpaddedStretchedButton}"
+                                Content="{DynamicResource AddAppDeleteButton}"
                                 Command="{Binding DeleteModCommand}"/>
-
-                    </Grid>
+                    </StackPanel>
 
                     <!-- Mod Properties -->
                     <TextBox Text="{Binding Path=SelectedModTuple.Config.ModName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
@@ -120,142 +233,6 @@
 
                 </StackPanel>
             </ScrollViewer>
-
-            <!-- Right Side. -->
-            <Grid Margin="{DynamicResource PanelMargin}" Grid.Column="0">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="3*"/>
-                    <RowDefinition Height="2*"/>
-                </Grid.RowDefinitions>
-
-                <!-- First Half -->
-                <Grid Grid.Row="0">
-
-                    <!-- Search Textboxes -->
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <Border Background="Transparent" BorderBrush="Black" BorderThickness="1" Grid.Row="1" Margin="0,0,0,3">
-                        <DockPanel Background="Transparent" >
-                            <DockPanel Background="#11FFFFFF"  DockPanel.Dock="Top" Height="50">
-                                <Button Margin="10,0,10,0"
-                                        Width="60"
-                                        Style="{DynamicResource UnpaddedStretchedGridButton}"
-                                        Content="{DynamicResource AddAppNewButton}" 
-                                        Click="New_Click"/>
-                                <Button Width="130"
-                                        Style="{DynamicResource UnpaddedStretchedButton}"
-                                        Content="{DynamicResource CreateModPackTitle}" 
-                                        Margin="0,0,5,0"
-                                        Command="{Binding CreateModPackCommand}"/>
-                                <Border Background="#FF1D1D1D" Margin="5,10,10,10" BorderBrush="#FF0C0C0C" BorderThickness="1" DockPanel.Dock="Left">
-                                    <TextBox x:Name="ModsFilter"                                          
-                                             Style="{DynamicResource TextboxWithPlaceholder}"  
-                                             Margin="8,2,8,2"
-                                             Tag="{DynamicResource ModManagerSearchMods}"
-                                             AutomationProperties.Name="{DynamicResource ModManagerSearchMods}"
-                                             TextChanged="ModsFilter_TextChanged" 
-                                             HorizontalContentAlignment="Left"/>
-                                </Border>
-                                
-                            </DockPanel>
-                            <!-- List of Mods -->
-                            <Grid Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2"   >  <!--Margin="{DynamicResource PanelMargin}"--> 
-                                <ListView                                     
-                                    HorizontalAlignment="Stretch"
-                                    ItemsSource="{Binding Source={StaticResource SortedMods}}"
-                                    SelectedItem="{Binding SelectedModTuple, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
-                                    ToolTip="{DynamicResource ModManagerSelectMod}"
-                                    SelectionChanged="ListView_SelectionChanged"
-                                    SelectionMode="Single"
-                                    VerticalAlignment="Stretch"
-                                    VerticalContentAlignment="Top" 
-                                    BorderBrush="{x:Null}">
-                                    <ListView.ItemTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding Config.ModDisplayName}"  VerticalAlignment="Center" HorizontalAlignment="Left" Margin="{DynamicResource ListEntryItemMarginSmall}"/>
-                                        </DataTemplate>
-                                    </ListView.ItemTemplate>
-                                </ListView>
-                            </Grid>
-                        </DockPanel>
-                    </Border>
-                    
-
-                    
-                </Grid>
-
-                <Border Background="Transparent" BorderBrush="Black" BorderThickness="1" Grid.Row="1" Margin="0,12,0,0">
-                    <DockPanel Grid.Row="1">
-                        <DockPanel  Background="#11FFFFFF" DockPanel.Dock="Top" Height="45">
-                            <Border Background="#FF1D1D1D" Margin="10,8,10,8" BorderBrush="#FF0C0C0C" BorderThickness="1" DockPanel.Dock="Left">
-                                <TextBox x:Name="AppsFilter" 
-                                         Margin="8,2,8,2"
-                                         Style="{DynamicResource TextboxWithPlaceholder}" 
-                                         Tag="{DynamicResource ModManagerSearchApps}"
-                                         AutomationProperties.Name="{DynamicResource ModManagerSearchApps}"
-                                         TextChanged="AppsFilter_TextChanged" 
-                                         Grid.Column="1" 
-                                         Grid.Row="0"
-                                         HorizontalContentAlignment="Left"/>
-                            </Border>
-                            
-                        </DockPanel>
-                        <Grid Grid.Row="1" DockPanel.Dock="Top">
-                            <!--Margin="{DynamicResource PanelMargin}"-->
-                            <ListView 
-                ToolTip="{DynamicResource ModManagerSelectApp}"
-                ItemsSource="{Binding Source={StaticResource SortedApps}}"
-                HorizontalAlignment="Stretch"
-                VerticalAlignment="Stretch"
-                VerticalContentAlignment="Top"
-                BorderBrush="{x:Null}">
-                                <ListView.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal">
-                                            <CheckBox IsChecked="{Binding Enabled}" 
-                            Style="{DynamicResource DefaultCheckBox}" 
-                            Height="{DynamicResource ListEntryCheckboxHeightSmall}" 
-                            HorizontalAlignment="Center" 
-                            VerticalAlignment="Center" 
-                            Margin="{DynamicResource ListEntryItemMarginSmall}" />
-
-                                            <TextBlock VerticalAlignment="Center" 
-                                    HorizontalAlignment="Center" 
-                                    Margin="{DynamicResource ListEntryItemMarginSmall}">
-                                                <TextBlock.Style>
-                                                    <Style TargetType="{x:Type TextBlock}">
-                                                        <Setter Property="Text">
-                                                            <Setter.Value>
-                                                                <MultiBinding StringFormat="{}{0} ({1})">
-                                                                    <Binding Path="Generic.AppName" />
-                                                                    <Binding Path="Generic.AppId" />
-                                                                </MultiBinding>
-                                                            </Setter.Value>
-                                                        </Setter>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding Generic.AppName, UpdateSourceTrigger=PropertyChanged}" Value="">
-                                                                <Setter Property="Text" Value="{Binding Generic.AppId, UpdateSourceTrigger=PropertyChanged}" />
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </TextBlock.Style>
-                                            </TextBlock>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListView.ItemTemplate>
-                            </ListView>
-                        </Grid>
-                    </DockPanel>
-                </Border>                
-                
-            </Grid>
         </Grid>
     </Grid>
 </pages:ReloadedIIPage>
