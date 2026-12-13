@@ -86,7 +86,7 @@ public static class DependencyInstaller
             var frameworkDownloader = new FrameworkDownloader(version, frameworkName);
             urlSet.Add(new MissingDependency()
             {
-                FriendlyName = $".NET Core {version} {frameworkName} ({architecture})",
+                FriendlyName = $".NET {version} {frameworkName} ({architecture})",
                 Url = await frameworkDownloader.GetDownloadUrlAsync(architecture, Platform.Windows, Format.Executable, false),
                 Parameters = dotNetCommandLineParams,
                 NetFrameworkName = frameworkName,
@@ -125,7 +125,7 @@ public static class DependencyInstaller
     /// [Requires Admin Permission]
     /// Finds all missing runtimes and silently installs them.
     /// </summary>
-    /// <param name="folderPath">Path to the folder to check all .NET Core Runtime configurations.</param>
+    /// <param name="folderPath">Path to the folder to check all .NET Runtime configurations.</param>
     /// <param name="downloadDirPath">Path to where the temporary runtimes should be downloaded to.</param>
     /// <param name="progress">Progress for the installation operation.</param>
     /// <param name="setCurrentStepDescription">Shows a description of the current runtime installation step.</param>

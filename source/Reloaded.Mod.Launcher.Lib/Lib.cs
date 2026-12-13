@@ -40,7 +40,7 @@ public static class Lib
     /// <param name="showModUpdate">Shows the dialog to perform a mod update.</param>
     /// <param name="configureNuGetFeeds">Allows the user to configure all NuGet feeds.</param>
     /// <param name="configureModDialog">Allows the user to configure an individual managed mod.</param>
-    /// <param name="showMissingCoreDependency">Provides a dialog that allows the user to show all missing .NET Core dependencies.</param>
+    /// <param name="showMissingCoreDependency">Provides a dialog that allows the user to show all missing .NET dependencies.</param>
     /// <param name="editModDialog">Provides a dialog allowing for editing of an individual mod configuration.</param>
     /// <param name="languageSelector">Allows you to select a language for the application.</param>
     /// <param name="publishModDialog">Shows a dialog that can be used to publish an individual mod.</param>

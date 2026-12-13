@@ -229,7 +229,7 @@
     <sys:String x:Key="ErrorDllInjectionFailed">Uygulama işlemine DLL enjekte edilemedi.</sys:String>
     <sys:String x:Key="ErrorPathToApplicationInvalid">Reloaded bu programın EXE dosyasını bulamıyor.&#x0a;`Uygulamayı Düzenle` -&gt; `Güncelle` bölümünden yolu güncellemeyi deneyin.&#x0a;Bu durum genellikle şu nedenlerle oluşur:&#x0a;- Uygulama klasörünü taşıdınız.&#x0a;- Güncelleme sonrasında uygulama klasörü taşındı (GamePass/UWP ile olabilir).</sys:String>
     <sys:String x:Key="ErrorCheckUpdatesFailed">Güncellemeler denetlenemedi. GitHub istek sınırına takılmış veya internet bağlantınız kesilmiş olabilir.</sys:String>
-    <sys:String x:Key="ErrorGetProcAddress32Failed">Uyarı: Muhtemelen .NET Core'un x86 sürümü eksik. 32 bit uygulamalar çalışmayacaktır.&#x0a;Lütfen indirme sayfasındaki gereksinimleri yeniden kontrol edin.&#x0a;Asıl hata: x86 için GetProcAddress adresi alınamadı.</sys:String>
+    <sys:String x:Key="ErrorGetProcAddress32Failed">Uyarı: Muhtemelen .NET'in x86 sürümü eksik. 32 bit uygulamalar çalışmayacaktır.&#x0a;Lütfen indirme sayfasındaki gereksinimleri yeniden kontrol edin.&#x0a;Asıl hata: x86 için GetProcAddress adresi alınamadı.</sys:String>
 
     <!-- Asi Loader -->
     <sys:String x:Key="AsiLoaderInstall">ASI Loader'ı Kur</sys:String>

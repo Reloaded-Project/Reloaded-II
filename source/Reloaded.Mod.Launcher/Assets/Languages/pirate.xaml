@@ -233,7 +233,7 @@ Usually this can happen because:
 - You moved your application folder.
 - App folder was moved after an update (can happen with GamePass/UWP).</sys:String>
     <sys:String x:Key="ErrorCheckUpdatesFailed">Failed to check for updates. Ye flounderin&apos; nincompoop. We are either being rate limited by github or not connected to th&apos; internet.</sys:String>
-    <sys:String x:Key="ErrorGetProcAddress32Failed">Warning: Ye are probably missing th&apos; x86 version of .net core, 32-bit applications will not work.
+    <sys:String x:Key="ErrorGetProcAddress32Failed">Warning: Ye are probably missing th&apos; x86 version of .net, 32-bit applications will not work.
 Please re-check th&apos; requirements listed on th&apos; download page.
 Actual error: Failed to acquire address of getprocaddress for x86.</sys:String>
 

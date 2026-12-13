@@ -246,7 +246,7 @@ Cela peut généralement se produire parce que :
 - Vouz avez déplacé le dossier de l'application.
 - Le dossier de l'application a été déplacé après une mise à jour (possible avec GamePass/UWP).</sys:String>
     <sys:String x:Key="ErrorCheckUpdatesFailed">Impossible de vérifier les mises à jour. Soit nous sommes limités par GitHub, soit votre ordinateur n'est pas connecté à Internet.</sys:String>
-    <sys:String x:Key="ErrorGetProcAddress32Failed">Attention : il vous manque probablement la version x86 de .NET Core, les applications 32 bits ne fonctionneront pas.&#x0a;Veuillez revérifier les dépendances répertoriées sur la page de téléchargement.&#x0a;Erreur réelle : échec de l’acquisition de l’adresse de GetProcAddress pour x86.</sys:String>
+    <sys:String x:Key="ErrorGetProcAddress32Failed">Attention : il vous manque probablement la version x86 de .NET, les applications 32 bits ne fonctionneront pas.&#x0a;Veuillez revérifier les dépendances répertoriées sur la page de téléchargement.&#x0a;Erreur réelle : échec de l’acquisition de l’adresse de GetProcAddress pour x86.</sys:String>
 
     <!-- Chargeur des ASIs -->
     <sys:String x:Key="AsiLoaderInstall">Déployer le chargeur des ASIs</sys:String>

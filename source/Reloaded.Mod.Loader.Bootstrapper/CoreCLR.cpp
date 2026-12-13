@@ -58,7 +58,7 @@ void* CoreCLR::get_export(void* h, const char* name)
 
 load_assembly_and_get_function_pointer_fn CoreCLR::get_dotnet_load_assembly(const char_t* config_path)
 {
-	// Load .NET Core
+	// Load .NET
 	hostfxr_handle context = nullptr;
 	int rc = m_init_fptr(config_path, nullptr, &context);
 	if (rc != 0 || context == nullptr)
