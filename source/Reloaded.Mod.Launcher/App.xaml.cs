@@ -18,6 +18,9 @@ public partial class App : Application
 
     private void OnStartup(object sender, StartupEventArgs e)
     {
+        // Needed to prevent game icon shortcuts taking over the launcher's icon
+        SetCurrentProcessExplicitAppUserModelID("Reloaded-Project.Reloaded-II");
+
         // Identify our HTTP traffic server-side. Set before any HTTP request is made
         // (command-line download handlers may issue requests below).
         var ver = typeof(App).Assembly.GetName().Version!;
@@ -181,6 +184,9 @@ public partial class App : Application
 
     [DllImport("psapi")]
     private static extern bool EmptyWorkingSet(IntPtr hProcess);
+
+    [DllImport("shell32", CharSet = CharSet.Unicode)]
+    private static extern int SetCurrentProcessExplicitAppUserModelID(string appId);
 
     /// <summary>
     /// Ran upon exiting the application.
