@@ -244,7 +244,7 @@
     <sys:String x:Key="ErrorAsiNotSupported">Не знайдено сумісної назви DLL для додавання Ultimate ASI Loader.</sys:String> <!-- Unused at the moment, may be used in the future. -->
 
     <!-- Missing Dependencies Dialog -->
-    <sys:String x:Key="MissingDependenciesTitle">Відсутні вимоги (requirements)</sys:String>
+    <sys:String x:Key="MissingDependenciesTitle">Відсутні компоненти</sys:String>
     <sys:String x:Key="MissingDependenciesText">Схоже, що деякі вимоги для роботи Reloaded відсутні на вашому пристрої. Лаунчер знайшов наступні відсутні вимоги: </sys:String>
     <sys:String x:Key="MissingDependenciesText2">Будь ласка, завантажте зазаначені вимоги і закрийте це вікно.</sys:String>
 
