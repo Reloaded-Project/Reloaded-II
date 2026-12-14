@@ -208,10 +208,13 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Grid Margin="0,2,0,2">
+                                        <Grid.Resources>
+                                            <SolidColorBrush x:Key="DownloadQueueDimmedText" Color="{DynamicResource TextColor}" Opacity="0.6"/>
+                                        </Grid.Resources>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="3*"/>
                                             <ColumnDefinition Width="2*"/>
-                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="140"/>
                                             <ColumnDefinition Width="Auto"/>
                                         </Grid.ColumnDefinitions>
                                         <Grid.RowDefinitions>
@@ -219,14 +222,24 @@
                                             <RowDefinition Height="Auto"/>
                                         </Grid.RowDefinitions>
 
-                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
-                                            <TextBlock Text="{Binding Package.Name}" TextTrimming="CharacterEllipsis"
-                                                       ToolTip="{Binding Package.Name}"
-                                                       Style="{DynamicResource DefaultTextBlock}" HorizontalAlignment="Left"/>
-                                            <TextBlock Text="{DynamicResource DownloadQueueDependency}" Opacity="0.6" Margin="6,0,0,0"
-                                                       Style="{DynamicResource DefaultTextBlock}"
-                                                       Visibility="{Binding IsDependency, Converter={x:Static converters:BooleanToVisibilityConverter.InstanceCollapsed}}"/>
-                                        </StackPanel>
+                                        <!-- Wraps onto new lines when long, so the other columns stay aligned. -->
+                                        <TextBlock Grid.Column="0" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0"
+                                                   ToolTip="{Binding Package.Name}"
+                                                   Style="{DynamicResource DefaultTextBlock}" HorizontalAlignment="Left">
+                                            <Run Text="{Binding Package.Name, Mode=OneWay}"/>
+                                            <Run>
+                                                <Run.Style>
+                                                    <Style TargetType="Run">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsDependency}" Value="True">
+                                                                <Setter Property="Text" Value="{DynamicResource DownloadQueueDependency}"/>
+                                                                <Setter Property="Foreground" Value="{DynamicResource DownloadQueueDimmedText}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Run.Style>
+                                            </Run>
+                                        </TextBlock>
 
                                         <ProgressBar Grid.Column="1" Height="14" Maximum="100" VerticalAlignment="Center"
                                                      Value="{Binding Progress, Mode=OneWay}"
@@ -236,10 +249,13 @@
                                                    Style="{DynamicResource DefaultTextBlock}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
 
                                         <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                                            <Button Content="{DynamicResource DownloadQueueRetry}" Command="{Binding RetryCommand}" Padding="8,1" Margin="4,0,0,0"
-                                                    Visibility="{Binding CanRetry, Converter={x:Static converters:BooleanToVisibilityConverter.InstanceCollapsed}}"/>
-                                            <Button Content="{DynamicResource DownloadQueueCancel}" Command="{Binding CancelCommand}" Padding="8,1" Margin="4,0,0,0"
-                                                    Visibility="{Binding IsActive, Converter={x:Static converters:BooleanToVisibilityConverter.InstanceCollapsed}}"/>
+                                            <!-- Retry & Cancel share one slot. Hidden, not collapsed, so every row keeps the same width. -->
+                                            <Grid>
+                                                <Button Content="{DynamicResource DownloadQueueRetry}" Command="{Binding RetryCommand}" Padding="8,1" Margin="4,0,0,0"
+                                                        Visibility="{Binding CanRetry, Converter={x:Static converters:BooleanToVisibilityConverter.Instance}}"/>
+                                                <Button Content="{DynamicResource DownloadQueueCancel}" Command="{Binding CancelCommand}" Padding="8,1" Margin="4,0,0,0"
+                                                        Visibility="{Binding IsActive, Converter={x:Static converters:BooleanToVisibilityConverter.Instance}}"/>
+                                            </Grid>
                                             <Button Content="{DynamicResource DownloadQueueDismiss}" Command="{Binding DismissCommand}" Padding="8,1" Margin="4,0,0,0"/>
                                         </StackPanel>
 

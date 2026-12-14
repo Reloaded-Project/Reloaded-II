@@ -418,13 +418,13 @@ public class DownloadQueueItem : ObservableObject
     public bool IsIndeterminate => State == DownloadQueueItemState.Queued;
 
     /// <summary>
-    /// Localized status text.
+    /// Localized status text. Includes the download size if known.
     /// </summary>
     public string StatusText => State switch
     {
         DownloadQueueItemState.Queued => Resources.DownloadQueueStateQueued.Get(),
-        DownloadQueueItemState.Downloading => $"{Progress:0}%",
-        DownloadQueueItemState.Completed => Resources.DownloadQueueStateCompleted.Get(),
+        DownloadQueueItemState.Downloading => WithSize($"{Progress:0}%"),
+        DownloadQueueItemState.Completed => WithSize(Resources.DownloadQueueStateCompleted.Get()),
         DownloadQueueItemState.Failed => Resources.DownloadQueueStateFailed.Get(),
         DownloadQueueItemState.Cancelled => Resources.DownloadQueueStateCancelled.Get(),
         _ => ""
@@ -456,6 +456,13 @@ public class DownloadQueueItem : ObservableObject
         Package = package;
         IsDependency = isDependency;
         CancelCommand = new RelayCommand(_ => Cancel());
+
+        // Size is often only known once the download starts.
+        package.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(IDownloadablePackage.FileSize))
+                RaisePropertyChangedEvent(nameof(StatusText));
+        };
         RetryCommand = new RelayCommand(_ => Retry());
         DismissCommand = new RelayCommand(_ => Dismiss());
     }
@@ -531,6 +538,8 @@ public class DownloadQueueItem : ObservableObject
             _ => e.Message
         };
     }
+
+    private string WithSize(string text) => Package.FileSize is { } size && size > 0 ? $"{text} · {size / 1000.0 / 1000.0:0.0} MB" : text;
 
     [SuppressPropertyChangedWarnings]
     private void OnStateChanged() => RaiseDerived();
