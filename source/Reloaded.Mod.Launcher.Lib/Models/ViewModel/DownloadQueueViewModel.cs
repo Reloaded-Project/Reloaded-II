@@ -53,6 +53,11 @@ public class DownloadQueueViewModel : ObservableObject
     public bool IsBusy { get; private set; }
 
     /// <summary>
+    /// True if any download is queued, running or still stopping after being dismissed, else false.
+    /// </summary>
+    public bool HasPendingWork => IsBusy || Volatile.Read(ref _runningCount) > 0;
+
+    /// <summary>
     /// Number of queued or downloading items.
     /// </summary>
     public int ActiveCount { get; private set; }
@@ -112,6 +117,8 @@ public class DownloadQueueViewModel : ObservableObject
     public event Action<DownloadQueueItem>? ItemStarted;
 
     private readonly SemaphoreSlim _slots = new(MaxConcurrentDownloads);
+    private readonly object _summaryLock = new();
+    private int _runningCount;
     private readonly LoaderConfig _config;
 
     /// <inheritdoc />
@@ -133,16 +140,25 @@ public class DownloadQueueViewModel : ObservableObject
     /// <returns>The queued item.</returns>
     public DownloadQueueItem Enqueue(IDownloadablePackage package, bool isDependency = false)
     {
-        // Skip if already queued.
-        if (!string.IsNullOrEmpty(package.Id))
-        {
-            var existing = FindActive(package.Id);
-            if (existing != null)
-                return existing;
-        }
-
         var item = new DownloadQueueItem(this, package, isDependency);
-        ActionWrappers.ExecuteWithApplicationDispatcher(() => { lock (Items) Items.Insert(0, item); }); // Newest first.
+        DownloadQueueItem? existing = null;
+
+        // Find & insert in one step, so the same package can't be queued twice.
+        ActionWrappers.ExecuteWithApplicationDispatcher(() =>
+        {
+            lock (Items)
+            {
+                if (!string.IsNullOrEmpty(package.Id))
+                    existing = FindActive(package.Id);
+
+                if (existing == null)
+                    Items.Insert(0, item); // Newest first.
+            }
+        });
+
+        if (existing != null)
+            return existing;
+
         SetPanelOpen(true);
         Start(item);
         return item;
@@ -193,6 +209,18 @@ public class DownloadQueueViewModel : ObservableObject
 
     private async Task RunAsync(DownloadQueueItem item)
     {
+        // Tracked separately from Items, so dismissed downloads count until they stop.
+        Interlocked.Increment(ref _runningCount);
+        try { await RunAttemptAsync(item).ConfigureAwait(false); }
+        finally
+        {
+            Interlocked.Decrement(ref _runningCount);
+            UpdateSummary();
+        }
+    }
+
+    private async Task RunAttemptAsync(DownloadQueueItem item)
+    {
         var token = item.BeginAttempt();
         UpdateSummary();
 
@@ -233,7 +261,7 @@ public class DownloadQueueViewModel : ObservableObject
                 item.Finish(DownloadQueueItemState.Completed, null);
             }
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
         {
             item.Finish(DownloadQueueItemState.Cancelled, null);
         }
@@ -279,6 +307,13 @@ public class DownloadQueueViewModel : ObservableObject
     }
 
     private void UpdateSummary()
+    {
+        // Snapshot & write as one step, so an older snapshot can't overwrite a newer one.
+        lock (_summaryLock)
+            UpdateSummaryCore();
+    }
+
+    private void UpdateSummaryCore()
     {
         DownloadQueueItem[] items;
         lock (Items)

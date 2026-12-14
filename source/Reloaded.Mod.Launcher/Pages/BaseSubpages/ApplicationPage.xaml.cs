@@ -101,17 +101,16 @@ public partial class ApplicationPage : ReloadedIIPage, IDisposable
         try
         {
             // Don't launch while downloading. Mods may be missing.
-            var downloads = Lib.IoC.GetConstant<DownloadQueueViewModel>();
-            if (downloads.IsBusy)
-            {
-                downloads.SetPanelOpen(true);
-                Lib.Static.Actions.DisplayMessagebox(Lib.Static.Resources.DownloadQueueTitle.Get(), Lib.Static.Resources.DownloadQueueLaunchBlocked.Get());
+            if (ShowDownloadsInProgress())
                 return;
-            }
 
             await ViewModel.ApplicationTuple.SaveAsync();
             ViewModel.EnforceModCompatibility();
             await Setup.CheckForMissingModDependenciesAsync();
+
+            // Check again. A download may have started during the awaits above.
+            if (ShowDownloadsInProgress())
+                return;
 
             var appTuple = ViewModel.ApplicationTuple;
             var launcher  = ApplicationLauncher.FromApplicationConfig(appTuple);
@@ -123,6 +122,21 @@ public partial class ApplicationPage : ReloadedIIPage, IDisposable
         {
             Errors.HandleException(ex);
         }
+    }
+
+    /// <summary>
+    /// Shows a message if any downloads are in progress.
+    /// </summary>
+    /// <returns>True if downloads are in progress, else false.</returns>
+    private static bool ShowDownloadsInProgress()
+    {
+        var downloads = Lib.IoC.GetConstant<DownloadQueueViewModel>();
+        if (!downloads.HasPendingWork)
+            return false;
+
+        downloads.SetPanelOpen(true);
+        Lib.Static.Actions.DisplayMessagebox(Lib.Static.Resources.DownloadQueueTitle.Get(), Lib.Static.Resources.DownloadQueueLaunchBlocked.Get());
+        return true;
     }
 
     private void MakeShortcut_PreviewMouseDown(object sender, MouseButtonEventArgs e)

@@ -114,11 +114,11 @@ public class WebDownloadablePackage : IDownloadablePackage, IDownloadablePackage
                 sleepDurationProvider: attempt => TimeSpan.FromSeconds(Math.Pow(2, attempt))
             );
 
-        // Wait for size guess, needed for progress reporting.
+        // Wait for size guess, needed for progress reporting. Stop waiting if cancelled.
         if (_nameAndSizeTask != null)
         {
-            try { await _nameAndSizeTask.ConfigureAwait(false); }
-            catch (Exception) { /* ignored */ }
+            await Task.WhenAny(_nameAndSizeTask, Task.Delay(Timeout.Infinite, token)).ConfigureAwait(false);
+            token.ThrowIfCancellationRequested();
         }
 
         // Start the modification download.
