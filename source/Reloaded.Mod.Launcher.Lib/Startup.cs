@@ -164,7 +164,8 @@ public static class Startup
             return;
 
         var package = new WebDownloadablePackage(uri, true);
-        IoC.GetConstant<DownloadQueueViewModel>().Enqueue(package);
+        // One-click packages have no ID. Use the URL, so clicking twice doesn't download twice.
+        IoC.GetConstant<DownloadQueueViewModel>().Enqueue(package, key: uri.AbsoluteUri);
     }
 
     private static void BringMainWindowToFront()

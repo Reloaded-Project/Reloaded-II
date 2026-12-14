@@ -78,8 +78,13 @@ public static class DownloadForwarder
                         continue;
 
                     await writer.WriteLineAsync(AcknowledgeMessage).ConfigureAwait(false);
-                    try { onDownloadReceived(url); }
-                    catch (Exception) { /* ignored */ }
+
+                    // Don't wait. Queueing waits on the UI thread, and the next click needs the pipe.
+                    _ = Task.Run(() =>
+                    {
+                        try { onDownloadReceived(url); }
+                        catch (Exception) { /* ignored */ }
+                    });
                 }
                 catch (Exception)
                 {

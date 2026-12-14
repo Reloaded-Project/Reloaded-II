@@ -95,7 +95,10 @@ public class UpdateDownloadablePackage : IDownloadablePackage
     /// <inheritdoc />
     public async Task<string> DownloadAsync(string packageFolder, IProgress<double>? progress, CancellationToken token = default)
     {
-        // Wait for background sync operation.
+        // Wait for background sync operation. Redo it if it failed, e.g. rate limited.
+        if (_initialiseTask.IsFaulted || _initialiseTask.IsCanceled)
+            _initialiseTask = GetPackageDetailsAsync();
+
         await _initialiseTask;
 
         using var tempDownloadDir = new TemporaryFolderAllocation();

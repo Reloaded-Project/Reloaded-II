@@ -136,10 +136,11 @@ public class DownloadQueueViewModel : ObservableObject
     /// </summary>
     /// <param name="package">The package to download.</param>
     /// <param name="isDependency">True if the package is downloaded as a dependency of another mod.</param>
+    /// <param name="key">Identifies duplicate requests. Defaults to the package ID.</param>
     /// <returns>The queued item.</returns>
-    public DownloadQueueItem Enqueue(IDownloadablePackage package, bool isDependency = false)
+    public DownloadQueueItem Enqueue(IDownloadablePackage package, bool isDependency = false, string? key = null)
     {
-        var item = new DownloadQueueItem(this, package, isDependency);
+        var item = new DownloadQueueItem(this, package, isDependency, key ?? package.Id);
         DownloadQueueItem? existing = null;
 
         // Find & insert in one step, so the same package can't be queued twice.
@@ -147,8 +148,8 @@ public class DownloadQueueViewModel : ObservableObject
         {
             lock (Items)
             {
-                if (!string.IsNullOrEmpty(package.Id))
-                    existing = FindActive(package.Id);
+                if (!string.IsNullOrEmpty(item.Key))
+                    existing = FindActive(item.Key);
 
                 if (existing == null)
                     Items.Insert(0, item); // Newest first.
@@ -164,13 +165,13 @@ public class DownloadQueueViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Finds a queued or downloading item with a given package ID.
+    /// Finds a queued or downloading item with a given key (see <see cref="Enqueue"/>).
     /// </summary>
-    public DownloadQueueItem? FindActive(string packageId)
+    public DownloadQueueItem? FindActive(string key)
     {
         lock (Items)
         {
-            return Items.ToArray().FirstOrDefault(x => x.IsActive && string.Equals(x.Package.Id, packageId, StringComparison.OrdinalIgnoreCase));
+            return Items.ToArray().FirstOrDefault(x => x.IsActive && string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
         }
     }
 
@@ -357,6 +358,11 @@ public class DownloadQueueItem : ObservableObject
     public IDownloadablePackage Package { get; }
 
     /// <summary>
+    /// Identifies duplicate requests. Package ID, or URL for one-click downloads.
+    /// </summary>
+    public string? Key { get; }
+
+    /// <summary>
     /// True if this package was downloaded as a dependency of another mod.
     /// </summary>
     public bool IsDependency { get; }
@@ -443,8 +449,9 @@ public class DownloadQueueItem : ObservableObject
     private CancellationTokenSource _tokenSource = new();
     private TaskCompletionSource<DownloadQueueItemState> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    internal DownloadQueueItem(DownloadQueueViewModel owner, IDownloadablePackage package, bool isDependency)
+    internal DownloadQueueItem(DownloadQueueViewModel owner, IDownloadablePackage package, bool isDependency, string? key)
     {
+        Key = key;
         _owner = owner;
         Package = package;
         IsDependency = isDependency;
