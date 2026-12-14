@@ -301,7 +301,6 @@ public class DownloadPackageCommand : WithCanExecuteChanged, ICommand
         try
         {
             // Download in background via the download queue.
-            // Note: Compatibility checks & missing dependencies are handled by the queue on completion.
             var item = IoC.GetConstant<DownloadQueueViewModel>().Enqueue(_package);
             await item.WaitForCompletionAsync();
         }

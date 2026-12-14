@@ -170,8 +170,19 @@ public class DownloadQueueViewModel : ObservableObject
         {
             lock (Items)
             {
+                // Note: Index loop. foreach boxes the enumerator.
                 if (!string.IsNullOrEmpty(item.Key))
-                    existing = FindActive(item.Key);
+                {
+                    for (int x = 0; x < Items.Count; x++)
+                    {
+                        var other = Items[x];
+                        if (other.IsActive && string.Equals(other.Key, item.Key, StringComparison.OrdinalIgnoreCase))
+                        {
+                            existing = other;
+                            break;
+                        }
+                    }
+                }
 
                 if (existing == null)
                     Items.Insert(0, item); // Newest first.
@@ -184,25 +195,6 @@ public class DownloadQueueViewModel : ObservableObject
         SetPanelOpen(true);
         Start(item);
         return item;
-    }
-
-    /// <summary>
-    /// Finds a queued or downloading item with a given key (see <see cref="Enqueue"/>).
-    /// </summary>
-    public DownloadQueueItem? FindActive(string key)
-    {
-        lock (Items)
-        {
-            // Note: Index loop. foreach boxes the enumerator.
-            for (int x = 0; x < Items.Count; x++)
-            {
-                var item = Items[x];
-                if (item.IsActive && string.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase))
-                    return item;
-            }
-
-            return null;
-        }
     }
 
     /// <summary>
