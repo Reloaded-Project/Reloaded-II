@@ -751,4 +751,13 @@ For more info, refer to the tutorial. Don't forget to set correct Publish target
     <sys:String x:Key="Yes">Yes</sys:String>
     <sys:String x:Key="No">No</sys:String>
     
+    <!-- Loader readiness and cancellation -->
+    <sys:String x:Key="LoaderLoadingTitle">Loading mods</sys:String>
+    <sys:String x:Key="LoaderStillLoadingTitle">Still loading mods</sys:String>
+    <sys:String x:Key="LoaderWaitingMessage">The application will start when its mods finish loading. Cancelling stops this application.</sys:String>
+    <sys:String x:Key="LoaderWaitingInjectionMessage">Waiting for mods in the running application. Stopping the wait does not stop the application or its loader.</sys:String>
+    <sys:String x:Key="LoaderStillLoadingMessage">Loading is taking longer than usual. Reloaded will keep waiting until initialization completes or you cancel.</sys:String>
+    <sys:String x:Key="LoaderCancelLaunch">Cancel launch</sys:String>
+    <sys:String x:Key="LoaderCancelWait">Stop waiting</sys:String>
+    <sys:String x:Key="LoaderElapsedFormat">Elapsed: {0:N0} seconds</sys:String>
 </ResourceDictionary>

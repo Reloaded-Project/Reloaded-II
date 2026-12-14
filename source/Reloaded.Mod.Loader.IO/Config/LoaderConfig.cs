@@ -131,7 +131,7 @@ public class LoaderConfig : ObservableObject, IConfig<LoaderConfig>
     public int ReloadedProcessListRefreshInterval { get; set; } = 1000;
 
     /// <summary>
-    /// The amount of time given to the mod loader to setup all of its mods by the application launcher.
+    /// Milliseconds before showing the still-loading notice. The launcher continues waiting for an outcome.
     /// </summary>
     public int LoaderSetupTimeout { get; set; } = 30000;
 

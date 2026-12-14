@@ -29,7 +29,11 @@ public unsafe class ApplicationInjector : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
-        NativeMethods.syringe_free(_syringe);
+        if (_syringe != null)
+        {
+            NativeMethods.syringe_free(_syringe);
+            _syringe = null;
+        }
         GC.SuppressFinalize(this);
     }
 
@@ -37,8 +41,12 @@ public unsafe class ApplicationInjector : IDisposable
     /// Injects the Reloaded bootstrapper into an active process.
     /// </summary>
     /// <exception cref="ArgumentException">DLL Injection failed, likely due to bad DLL or application.</exception>
-    public void Inject()
+    public void Inject() => Inject(CancellationToken.None);
+
+    /// <summary>Injects and waits for readiness or explicit deferred initialization. Cancelling stops waiting only.</summary>
+    public void Inject(CancellationToken cancellationToken, IProgress<LoaderInitializationProgress>? progress = null)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         // TODO: This is slow and wasteful, change this when we change encoding in injector.
         var bootstrapperPath = GetBootstrapperPath(_process);
         var bootstrapperPathBytes = Encoding.UTF8.GetBytes(bootstrapperPath);
@@ -55,41 +63,20 @@ public unsafe class ApplicationInjector : IDisposable
         if (!success)
             throw new ArgumentException(Resources.ErrorDllInjectionFailed.Get());
 
+        ReloadedMappedFile? file = null;
         try
         {
-            // Wait until mod loader loads.
-            // If debugging, ignore timeout.
-            bool WhileCondition()
+            LoaderInitializationWaiter.Wait(() =>
             {
-                if (CheckRemoteDebuggerPresent(_process.Handle, out var isDebuggerPresent))
-                    return isDebuggerPresent;
-
-                return false;
-            }
-
-            ActionWrappers.TryGetValueWhile(() =>
-            {
-                // Exit if application crashes while loading Reloaded.
-                if (_process.HasExited)
-                    return 0;
-
-                if (!ReloadedMappedFile.Exists(_process.Id))
-                    throw new Exception("Reloaded isn't yet loaded.");
-
-                using var file = new ReloadedMappedFile(_process.Id);
-                if (!file.GetState().IsInitialized)
-                    throw new Exception("Reloaded is loaded but not fully initalized.");
-
-                return 0;
-            }, WhileCondition, _modLoaderSetupTimeout, _modLoaderSetupSleepTime);
+                if (file == null && !ReloadedMappedFile.TryOpenExisting(_process.Id, out file)) return null;
+                return file.GetState();
+            }, () => _process.HasExited, () => file!.GetFailureMessage(),
+                _modLoaderSetupTimeout, _modLoaderSetupSleepTime, cancellationToken, progress);
         }
-        catch (Exception e)
+        finally
         {
-            ActionWrappers.ExecuteWithApplicationDispatcher(() =>
-            {
-                Errors.HandleException(new Exception(Resources.ErrorFailedToObtainPort.Get(), e));
-            });
-        };
+            file?.Dispose();
+        }
     }
 
     private string GetBootstrapperPath(Process process)
@@ -98,8 +85,4 @@ public unsafe class ApplicationInjector : IDisposable
         return process.Is64Bit() ? config.Bootstrapper64Path : config.Bootstrapper32Path;
     }
 
-    /* Native Imports */
-    [DllImport("Kernel32.dll", SetLastError = true, ExactSpelling = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool CheckRemoteDebuggerPresent(IntPtr hProcess, [MarshalAs(UnmanagedType.Bool)] out bool isDebuggerPresent);
 }

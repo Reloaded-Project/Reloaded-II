@@ -36,6 +36,7 @@ public static class LibraryBindings
             showInstallModPackDialog: ShowInstallModPackDialog,
             initControllerSupport: ControllerSupport.Init
         );
+        Actions.LaunchApplicationWithProgress = LoaderInitializationDialog.StartApplication;
     }
 
     private static IResourceFileSelector CreateResourceFileSelector(string directoryPath)
