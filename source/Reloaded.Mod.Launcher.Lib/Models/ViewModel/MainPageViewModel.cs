@@ -39,6 +39,11 @@ public class MainPageViewModel : ObservableObject
     /// Service providing access to all application configurations.
     /// </summary>
     public ApplicationConfigService ConfigService           { get; private set; }
+
+    /// <summary>
+    /// The download queue, shown at the bottom of the main window.
+    /// </summary>
+    public DownloadQueueViewModel Downloads                 { get; private set; }
     
     // Note: Do not merge with property. Used below.
     private Page _launcherPage = Page.SettingsPage;
@@ -49,6 +54,7 @@ public class MainPageViewModel : ObservableObject
     public MainPageViewModel(ApplicationConfigService service)
     {
         ConfigService = service;
+        Downloads = IoC.GetConstant<DownloadQueueViewModel>();
         AddApplicationCommand = new AddApplicationCommand(this, service);
         _autoInjector = new AutoInjector(service);
     }

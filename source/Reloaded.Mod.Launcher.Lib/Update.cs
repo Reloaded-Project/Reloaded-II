@@ -159,21 +159,62 @@ public static class Update
         return false;
     }
 
+    private static readonly SemaphoreSlim _resolveLock = new(1, 1);
+    private static volatile bool _resolveRequested;
+
     /// <summary>
-    /// Resolves a list of missing packages.
+    /// Checks for missing dependencies in the background and downloads them via the download queue.
+    /// Requests made while a check is running are merged into one extra check.
+    /// </summary>
+    public static void RequestResolveMissingPackages()
+    {
+        _resolveRequested = true;
+        _ = Task.Run(async () =>
+        {
+            try { await ResolveMissingPackagesAsync(); }
+            catch (Exception) { /* Shown in download queue. */ }
+        });
+    }
+
+    /// <summary>
+    /// Resolves missing packages and downloads them via the download queue.
+    /// Completes once all dependency downloads finish.
     /// </summary>
     /// <param name="token">Used to cancel the operation.</param>
     public static async Task ResolveMissingPackagesAsync(CancellationToken token = default)
     {
+        _resolveRequested = true;
+
+        // One resolve at a time. A running resolve picks up this request.
+        await _resolveLock.WaitAsync(token).ConfigureAwait(false);
+
+        try
+        {
+            while (_resolveRequested && !token.IsCancellationRequested)
+            {
+                _resolveRequested = false;
+                await Task.Run(() => ResolveMissingPackagesInternalAsync(token), token).ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            _resolveLock.Release();
+        }
+    }
+
+    private static async Task ResolveMissingPackagesInternalAsync(CancellationToken token)
+    {
         if (!HasInternetConnection)
             return;
-        
+
+        var queue = IoC.GetConstant<DownloadQueueViewModel>();
         ModDependencyResolveResult? lastResolveResult = default;
         ModDependencyResolveResult resolveResult;
 
         do
         {
-            resolveResult = await GetMissingDependenciesToDownload(token);
+            RefreshModList();
+            resolveResult = await GetMissingDependenciesToDownload(token).ConfigureAwait(false);
             if (resolveResult.FoundDependencies.Count <= 0)
                 break;
 
@@ -184,44 +225,28 @@ public static class Update
             }
 
             lastResolveResult = resolveResult;
-            DownloadPackages(resolveResult, token);
+            var items = resolveResult.FoundDependencies.Select(x => queue.Enqueue(x, true)).ToArray();
+            var states = await Task.WhenAll(items.Select(x => x.WaitForCompletionAsync())).ConfigureAwait(false);
+
+            // Stop if anything failed, else we'd loop on the same failing downloads.
+            // Retrying from the download queue triggers another resolve.
+            if (states.Any(x => x != DownloadQueueItemState.Completed))
+                return;
         } 
-        while (true);
+        while (!token.IsCancellationRequested);
 
         if (resolveResult.NotFoundDependencies.Count > 0)
             ShowMissingPackagesDialog(resolveResult);
     }
-    
+
     /// <summary>
-    /// Resolves a list of missing packages.
+    /// Refreshes the mod list, so freshly downloaded mods are visible.
     /// </summary>
-    public static void ResolveMissingPackages()
+    private static void RefreshModList()
     {
-        if (!HasInternetConnection)
-            return;
-        
-        ModDependencyResolveResult? lastResolveResult = default;
-        ModDependencyResolveResult resolveResult;
-
-        do
-        {
-            resolveResult = Task.Run(async () => await GetMissingDependenciesToDownload(default)).GetAwaiter().GetResult();
-            if (resolveResult.FoundDependencies.Count <= 0)
-                break;
-            
-            if (IsSameAsLast(resolveResult, lastResolveResult))
-            {
-                ShowStuckInDownloadLoopDialog(resolveResult);
-                break;
-            }
-
-            DownloadPackages(resolveResult);
-            lastResolveResult = resolveResult;
-        } 
-        while (true);
-
-        if (resolveResult.NotFoundDependencies.Count > 0)
-            ShowMissingPackagesDialog(resolveResult);
+        // Run on UI thread, so it can't interleave with file watcher updates.
+        try { ActionWrappers.ExecuteWithApplicationDispatcher(() => IoC.Get<ModConfigService>().ForceRefresh()); }
+        catch (Exception) { /* ignored */ }
     }
 
     /// <summary>
@@ -306,31 +331,6 @@ public static class Update
 
         indexResults.Add(result);
         return ModDependencyResolveResult.Combine(indexResults);
-    }
-
-    /// <summary>
-    /// Shows the dialog for downloading dependencies given a result of dependency resolution.
-    /// </summary>
-    /// <param name="resolveResult">Result of resolving for missing packages.</param>
-    /// <param name="token">Used to cancel the operation.</param>
-    public static void DownloadPackages(ModDependencyResolveResult resolveResult, CancellationToken token = default)
-    {
-        if (!HasInternetConnection)
-            return;
-
-        if (resolveResult.FoundDependencies.Count <= 0)
-            return;
-
-        var viewModel  = new DownloadPackageViewModel(resolveResult.FoundDependencies, IoC.Get<LoaderConfig>());
-        viewModel.Text = Resources.PackageDownloaderDownloadingDependencies.Get();
-
-#pragma warning disable CS4014
-        viewModel.StartDownloadAsync(); // Fire and forget.
-#pragma warning restore CS4014
-        Actions.SynchronizationContext.Send(state =>
-        {
-            Actions.ShowFetchPackageDialog.Invoke(viewModel);
-        }, null);
     }
 
     /// <summary>

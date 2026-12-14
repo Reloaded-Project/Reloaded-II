@@ -9,6 +9,8 @@
 
     <ImageSource x:Key="IconDiscord">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconDiscord.png</ImageSource>
     <ImageSource x:Key="IconDownloadMods">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconDownloadMods.png</ImageSource>
+    <!-- Placeholder: Unmodified Material Design Icons "download" glyph. Revisit in v2 (Avalonia). -->
+    <ImageSource x:Key="IconDownloads">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconDownloads.png</ImageSource>
     <ImageSource x:Key="IconGitHub">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconGitHub.png</ImageSource>
     <ImageSource x:Key="IconInfo">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconInfo.png</ImageSource>
     <ImageSource x:Key="IconMods">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconMods.png</ImageSource>

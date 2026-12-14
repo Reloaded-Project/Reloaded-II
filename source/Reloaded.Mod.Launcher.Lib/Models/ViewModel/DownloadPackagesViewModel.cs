@@ -289,46 +289,31 @@ public class DownloadPackageCommand : WithCanExecuteChanged, ICommand
     }
 
     /// <inheritdoc />
-    public void Execute(object? parameter)
+    public async void Execute(object? parameter)
     {
+        if (_package == null)
+            return;
+
         _viewModel.DownloadPackageStatus = DownloadPackageStatus.Downloading;
+        _canExecute = false;
+        RaiseCanExecute(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+
         try
         {
-            var modConfigService = IoC.GetConstant<ModConfigService>();
-            var modsBefore = new Dictionary<string, PathTuple<ModConfig>>(modConfigService.ItemsById);
-            _canExecute = false;
-            RaiseCanExecute(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
-            
-            ActionWrappers.ExecuteWithApplicationDispatcher(async () =>
-            {
-                var viewModel = new DownloadPackageViewModel(_package!, IoC.Get<LoaderConfig>());
-                var dl = viewModel.StartDownloadAsync(); // Fire and forget.
-                Actions.ShowFetchPackageDialog(viewModel);
-
-                await dl;
-                await Update.ResolveMissingPackagesAsync();
-            });
-
-            modConfigService.ForceRefresh();
-            var newConfigs = new List<ModConfig>();
-            foreach (var item in modConfigService.ItemsById.ToArray())
-            {
-                if (!modsBefore.ContainsKey(item.Key))
-                {
-                    newConfigs.Add(item.Value.Config);
-                    ModValidationHelper.ValidateModAppCompatibility(
-                        item.Value,
-                        IoC.Get<ApplicationConfigService>(),
-                        modConfigService);
-                }
-            }
-
-            _canExecute = true;
-            RaiseCanExecute(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
+            // Download in background via the download queue.
+            // Note: Compatibility checks & missing dependencies are handled by the queue on completion.
+            var item = IoC.GetConstant<DownloadQueueViewModel>().Enqueue(_package);
+            await item.WaitForCompletionAsync();
+        }
+        catch (Exception)
+        {
+            /* Errors are shown in the download queue. */
         }
         finally
         {
+            _canExecute = true;
             _viewModel.DownloadPackageStatus = DownloadPackageStatus.Default;
+            RaiseCanExecute(this, new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
         }
     }
 }

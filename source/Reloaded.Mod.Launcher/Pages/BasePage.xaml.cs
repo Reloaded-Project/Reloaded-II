@@ -55,6 +55,11 @@ public partial class BasePage : ReloadedIIPage, IDisposable
         ViewModel.Page = Page.SettingsPage;
     }
 
+    private void Downloads_Click(object sender, RoutedEventArgs e)
+    {
+        ViewModel.Downloads.TogglePanelCommand.Execute(null);
+    }
+
     private void DownloadMods_Click(object sender, RoutedEventArgs e)
     {
         ViewModel.Page = Page.DownloadMods;

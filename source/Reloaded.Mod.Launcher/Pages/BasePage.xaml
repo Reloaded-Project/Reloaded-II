@@ -58,6 +58,21 @@
                         ImageSource="{DynamicResource IconSettings}"
                         TooltipText="{DynamicResource TitleLoaderSettings}" Click="LoaderSettings_Click"/>
 
+                    <!-- Downloads. Note: Icon is a placeholder (Material Design Icons), revisit in v2 (Avalonia). -->
+                    <Grid>
+                        <controls:CircleButton
+                            ImageSource="{DynamicResource IconDownloads}"
+                            TooltipText="{DynamicResource DownloadQueueTitle}" Click="Downloads_Click"/>
+                        <Border HorizontalAlignment="Right" VerticalAlignment="Top"
+                                MinWidth="18" Height="18" CornerRadius="9" Padding="4,0"
+                                Margin="0,2,2,0" IsHitTestVisible="False"
+                                Background="{DynamicResource AccentColorBrush}"
+                                Visibility="{Binding Downloads.IsBusy, Converter={x:Static converters:BooleanToVisibilityConverter.InstanceCollapsed}}">
+                            <TextBlock Text="{Binding Downloads.ActiveCount}" FontSize="11" FontWeight="Bold"
+                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+
                     <!-- Separator -->
                     <Separator Margin="{DynamicResource SidebarElementMargin}" Style="{DynamicResource AltSeparatorStyle}" RenderTransformOrigin="0.5,0.5" Focusable="False">
                         <Separator.RenderTransform>
@@ -113,11 +128,133 @@
             </Grid>
         </ScrollViewer>
 
-        <!-- Window Content -->
-        <controls:PageHost Grid.Column="1" 
-               Name="ContentFrame" 
-               ClipToBounds="True"
-               CurrentPage="{Binding Path=Page,
-                                     Converter={x:Static converters:ApplicationPageToPageConverter.Instance}}"/>
+        <Grid Grid.Column="1">
+            <!-- Window Content -->
+            <controls:PageHost
+                   Name="ContentFrame" 
+                   ClipToBounds="True"
+                   CurrentPage="{Binding Path=Page,
+                                         Converter={x:Static converters:ApplicationPageToPageConverter.Instance}}"/>
+
+            <!-- Download Queue. Note: Overlaid on the page, so opening/closing it doesn't resize the page. -->
+            <Border x:Name="DownloadQueuePanel"
+                    VerticalAlignment="Bottom"
+                    DataContext="{Binding Downloads}"
+                    Background="{DynamicResource PopupBackgroundBrush}"
+                    BorderBrush="{DynamicResource AccentColorBrush}"
+                    BorderThickness="0,2,0,0"
+                    Visibility="{Binding IsPanelOpen, Converter={x:Static converters:BooleanToVisibilityConverter.InstanceCollapsed}}">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="12" ShadowDepth="0" Opacity="0.6"/>
+                </Border.Effect>
+                <DockPanel Margin="10,6,10,6">
+
+                    <!-- Header -->
+                    <Grid DockPanel.Dock="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="{DynamicResource DownloadQueueTitle}" FontWeight="Bold"
+                                   Style="{DynamicResource DefaultTextBlock}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Summary}" TextTrimming="CharacterEllipsis"
+                                   Style="{DynamicResource DefaultTextBlock}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+                        <Button Grid.Column="2" Content="{DynamicResource DownloadQueueClearFinished}" Command="{Binding ClearFinishedCommand}"
+                                Padding="8,2" Margin="6,0,0,0"/>
+                        <Button Grid.Column="3" Command="{Binding ToggleExpandedCommand}" Padding="8,2" Margin="6,0,0,0">
+                            <Button.Style>
+                                <Style TargetType="{x:Type Button}" BasedOn="{StaticResource {x:Type Button}}">
+                                    <Setter Property="Content" Value="&#x25BC;"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsExpanded}" Value="False">
+                                            <Setter Property="Content" Value="&#x25B2;"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Button.Style>
+                        </Button>
+                        <Button Grid.Column="4" Content="&#x2715;" Command="{Binding ClosePanelCommand}"
+                                ToolTip="{DynamicResource DownloadQueueClose}" Padding="8,2" Margin="6,0,0,0"/>
+                    </Grid>
+
+                    <!-- Overall progress when collapsed -->
+                    <ProgressBar DockPanel.Dock="Top" Height="6" Margin="0,6,0,0" Maximum="100"
+                                 Value="{Binding OverallProgress, Mode=OneWay}">
+                        <ProgressBar.Style>
+                            <Style TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource {x:Type ProgressBar}}">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers>
+                                    <MultiDataTrigger>
+                                        <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsExpanded}" Value="False"/>
+                                            <Condition Binding="{Binding IsBusy}" Value="True"/>
+                                        </MultiDataTrigger.Conditions>
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                    </MultiDataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ProgressBar.Style>
+                    </ProgressBar>
+
+                    <!-- Items -->
+                    <ScrollViewer MaxHeight="180" Margin="0,6,0,0"
+                                  VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                                  Visibility="{Binding IsExpanded, Converter={x:Static converters:BooleanToVisibilityConverter.InstanceCollapsed}}">
+                        <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,2,0,2">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="3*"/>
+                                            <ColumnDefinition Width="2*"/>
+                                            <ColumnDefinition Width="80"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+
+                                        <StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,8,0">
+                                            <TextBlock Text="{Binding Package.Name}" TextTrimming="CharacterEllipsis"
+                                                       ToolTip="{Binding Package.Name}"
+                                                       Style="{DynamicResource DefaultTextBlock}" HorizontalAlignment="Left"/>
+                                            <TextBlock Text="{DynamicResource DownloadQueueDependency}" Opacity="0.6" Margin="6,0,0,0"
+                                                       Style="{DynamicResource DefaultTextBlock}"
+                                                       Visibility="{Binding IsDependency, Converter={x:Static converters:BooleanToVisibilityConverter.InstanceCollapsed}}"/>
+                                        </StackPanel>
+
+                                        <ProgressBar Grid.Column="1" Height="14" Maximum="100" VerticalAlignment="Center"
+                                                     Value="{Binding Progress, Mode=OneWay}"
+                                                     IsIndeterminate="{Binding IsIndeterminate, Mode=OneWay}"/>
+
+                                        <TextBlock Grid.Column="2" Text="{Binding StatusText}" Margin="8,0,0,0"
+                                                   Style="{DynamicResource DefaultTextBlock}" VerticalAlignment="Center" HorizontalAlignment="Left"/>
+
+                                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+                                            <Button Content="{DynamicResource DownloadQueueRetry}" Command="{Binding RetryCommand}" Padding="8,1" Margin="4,0,0,0"
+                                                    Visibility="{Binding CanRetry, Converter={x:Static converters:BooleanToVisibilityConverter.InstanceCollapsed}}"/>
+                                            <Button Content="{DynamicResource DownloadQueueCancel}" Command="{Binding CancelCommand}" Padding="8,1" Margin="4,0,0,0"
+                                                    Visibility="{Binding IsActive, Converter={x:Static converters:BooleanToVisibilityConverter.InstanceCollapsed}}"/>
+                                            <Button Content="{DynamicResource DownloadQueueDismiss}" Command="{Binding DismissCommand}" Padding="8,1" Margin="4,0,0,0"/>
+                                        </StackPanel>
+
+                                        <!-- Error message -->
+                                        <TextBlock Grid.Row="1" Grid.ColumnSpan="4" Text="{Binding ErrorMessage}" TextWrapping="Wrap"
+                                                   Foreground="IndianRed" Margin="0,2,0,0"
+                                                   Style="{DynamicResource DefaultTextBlock}" HorizontalAlignment="Left"
+                                                   Visibility="{Binding ErrorMessage, Converter={x:Static converters:StringToVisibilityConverter.Instance}}"/>
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </DockPanel>
+            </Border>
+        </Grid>
     </Grid>
 </pages:ReloadedIIPage>

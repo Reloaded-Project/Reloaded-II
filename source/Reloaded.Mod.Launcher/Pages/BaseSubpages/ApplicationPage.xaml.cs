@@ -100,6 +100,15 @@ public partial class ApplicationPage : ReloadedIIPage, IDisposable
         // Let's not crash when user has invalid path etc.
         try
         {
+            // Don't launch while downloading. Mods may be missing.
+            var downloads = Lib.IoC.GetConstant<DownloadQueueViewModel>();
+            if (downloads.IsBusy)
+            {
+                downloads.SetPanelOpen(true);
+                Lib.Static.Actions.DisplayMessagebox(Lib.Static.Resources.DownloadQueueTitle.Get(), Lib.Static.Resources.DownloadQueueLaunchBlocked.Get());
+                return;
+            }
+
             await ViewModel.ApplicationTuple.SaveAsync();
             ViewModel.EnforceModCompatibility();
             await Setup.CheckForMissingModDependenciesAsync();

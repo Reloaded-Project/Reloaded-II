@@ -751,4 +751,23 @@ For more info, refer to the tutorial. Don't forget to set correct Publish target
     <sys:String x:Key="Yes">Yes</sys:String>
     <sys:String x:Key="No">No</sys:String>
     
+    <!-- Update 1.32.0: In-window Download Queue -->
+    <sys:String x:Key="DownloadQueueTitle">Downloads</sys:String>
+    <sys:String x:Key="DownloadQueueSummaryActive">{0} downloading, {1} queued</sys:String>
+    <sys:String x:Key="DownloadQueueSummaryIdle">All downloads finished</sys:String>
+    <sys:String x:Key="DownloadQueueSummaryFailed">{0} failed</sys:String>
+    <sys:String x:Key="DownloadQueueStateQueued">Queued</sys:String>
+    <sys:String x:Key="DownloadQueueStateCompleted">Done</sys:String>
+    <sys:String x:Key="DownloadQueueStateFailed">Failed</sys:String>
+    <sys:String x:Key="DownloadQueueStateCancelled">Cancelled</sys:String>
+    <sys:String x:Key="DownloadQueueErrorTimeout">The download timed out. The server may be busy, try again later.</sys:String>
+    <sys:String x:Key="DownloadQueueRetry">Retry</sys:String>
+    <sys:String x:Key="DownloadQueueCancel">Cancel</sys:String>
+    <sys:String x:Key="DownloadQueueDismiss">Dismiss</sys:String>
+    <sys:String x:Key="DownloadQueueClearFinished">Clear Finished</sys:String>
+    <sys:String x:Key="DownloadQueueDependency">Dependency</sys:String>
+    <sys:String x:Key="DownloadQueueEmpty">No downloads yet</sys:String>
+    <sys:String x:Key="DownloadQueueClose">Close</sys:String>
+    <sys:String x:Key="DownloadQueueLaunchBlocked">Wait for downloads to finish before launching.</sys:String>
+
 </ResourceDictionary>
