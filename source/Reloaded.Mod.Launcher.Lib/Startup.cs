@@ -41,9 +41,9 @@ public static class Startup
         }
 
         // Check if Download Mod
-        // Forward to running instance if there is one, else queue for this instance.
         if (_commandLineArguments.TryGetValue(Constants.ParameterDownload, out string? downloadUrl))
         {
+            // Forward to running instance if there is one, else queue for this instance.
             downloadUrl = NormalizeDownloadUrl(downloadUrl);
             if (DownloadForwarder.TryForward(downloadUrl))
                 result = true;

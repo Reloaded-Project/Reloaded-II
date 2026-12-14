@@ -6,8 +6,6 @@
     <ImageSource x:Key="IconAddApp">pack://siteoforigin:,,,/Theme/Halogen/Images/IconAddApp.png</ImageSource>
     <ImageSource x:Key="IconDiscord">pack://siteoforigin:,,,/Theme/Halogen/Images/IconDiscord.png</ImageSource>
     <ImageSource x:Key="IconDownloadMods">pack://siteoforigin:,,,/Theme/Halogen/Images/IconDownloadMods.png</ImageSource>
-    <!-- Placeholder: Unmodified Material Design Icons "download" glyph. Revisit in v2 (Avalonia). -->
-    <ImageSource x:Key="IconDownloads">pack://siteoforigin:,,,/Theme/Halogen/Images/IconDownloads.png</ImageSource>
     <ImageSource x:Key="IconGitHub">pack://siteoforigin:,,,/Theme/Halogen/Images/IconGitHub.png</ImageSource>
     <ImageSource x:Key="IconInfo">pack://siteoforigin:,,,/Theme/Halogen/Images/IconInfo.png</ImageSource>
     <ImageSource x:Key="IconMods">pack://siteoforigin:,,,/Theme/Halogen/Images/IconMods.png</ImageSource>

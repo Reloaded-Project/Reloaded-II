@@ -12,8 +12,8 @@ public static class DownloadForwarder
     private static bool _serverStarted;
 
     /// <summary>
-    /// Name of the pipe. Unique per user & install folder, so downloads go to the install
-    /// that registered the protocol.
+    /// Name of the pipe. Unique per user & install folder.
+    /// The protocol is registered on every boot, so downloads go to the last booted install.
     /// </summary>
     private static string PipeName
     {
@@ -33,13 +33,16 @@ public static class DownloadForwarder
     {
         try
         {
+            // Connect to the running instance, if any.
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.InOut, PipeOptions.None);
             client.Connect(500);
 
+            // Send the URL.
             using var writer = new StreamWriter(client, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
             using var reader = new StreamReader(client, Encoding.UTF8, false, 1024, leaveOpen: true);
             writer.WriteLine(downloadUrl);
 
+            // Wait for the ACK.
             var readTask = reader.ReadLineAsync();
             return readTask.Wait(TimeSpan.FromSeconds(3)) && readTask.Result == AcknowledgeMessage;
         }
@@ -65,21 +68,24 @@ public static class DownloadForwarder
             {
                 try
                 {
+                    // Open the pipe & wait for a client.
                     await using var server = new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                     await server.WaitForConnectionAsync().ConfigureAwait(false);
 
+                    // Create readers.
                     using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, leaveOpen: true);
                     await using var writer = new StreamWriter(server, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
 
-                    // Don't let a client that never sends block the pipe.
+                    // Read the URL. Timeout, so a client that never sends doesn't block the pipe.
                     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                     var url = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
                     if (string.IsNullOrWhiteSpace(url))
                         continue;
 
+                    // Reply with ACK.
                     await writer.WriteLineAsync(AcknowledgeMessage).ConfigureAwait(false);
 
-                    // Don't wait. Queueing waits on the UI thread, and the next click needs the pipe.
+                    // Queue without waiting. Queueing waits on the UI thread, and the next click needs the pipe.
                     _ = Task.Run(() =>
                     {
                         try { onDownloadReceived(url); }

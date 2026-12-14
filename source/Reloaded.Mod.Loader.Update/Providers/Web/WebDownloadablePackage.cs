@@ -198,9 +198,9 @@ public class WebDownloadablePackage : IDownloadablePackage, IDownloadablePackage
     private async Task GetNameAndSize(Uri url)
     {
         // Obtain the name and size of the file via HEAD (headers only, no body download).
-        // Fallback to final URL after redirects (e.g. GameBanana) if no Content-Disposition.
         try
         {
+            // Request headers. Redirects are followed.
             using var httpClient = new HttpClient() { Timeout = TimeSpan.FromSeconds(30) };
             httpClient.DefaultRequestHeaders.UserAgent.ParseAdd(HttpEx.ApplicationUserAgent);
             using var request  = new HttpRequestMessage(HttpMethod.Head, url);
@@ -208,6 +208,9 @@ public class WebDownloadablePackage : IDownloadablePackage, IDownloadablePackage
             if (!response.IsSuccessStatusCode)
                 return;
 
+            // Name from Content-Disposition.
+            // GameBanana doesn't send one: mmdl/<id> redirects to files.gamebanana.com/mods/<name>,
+            // then to a filecache server. So fall back to the name in the final URL.
             var disposition = response.Content.Headers.ContentDisposition;
             var name = disposition?.FileNameStar ?? disposition?.FileName;
             if (!string.IsNullOrWhiteSpace(name))
@@ -215,6 +218,7 @@ public class WebDownloadablePackage : IDownloadablePackage, IDownloadablePackage
             else if (response.RequestMessage?.RequestUri != null)
                 Name = GuessFileNameFromUri(response.RequestMessage.RequestUri) ?? Name;
 
+            // Size.
             var length = response.Content.Headers.ContentLength;
             if (length is > 0)
                 FileSize = length;

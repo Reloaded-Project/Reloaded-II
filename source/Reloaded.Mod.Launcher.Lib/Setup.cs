@@ -312,14 +312,14 @@ public static class Setup
 
         queue.ItemCompleted += item =>
         {
+            // Refresh, so the new mod shows up.
             try { ActionWrappers.ExecuteWithApplicationDispatcher(modConfigService.ForceRefresh); }
             catch (Exception) { /* ignored */ }
 
-            // Dependencies are handled by the resolver that queued them.
-            // Only check user downloads & manual retries.
+            // Dependencies are checked by the resolver that queued them, unless retried by hand.
             if (item.IsDependency && !item.WasRetried)
             {
-                // Mark as validated, so a user download finishing at the same time doesn't prompt for it.
+                // Mark as validated, so another download finishing at the same time doesn't prompt for it.
                 if (!string.IsNullOrEmpty(item.DownloadedFolder) &&
                     modConfigService.ItemsByFolder.TryGetValue(item.DownloadedFolder, out var depMod))
                 {
@@ -330,9 +330,10 @@ public static class Setup
                 return;
             }
 
-            // Fetch dependencies first, so they don't wait on the compatibility prompt.
+            // Fetch dependencies before the compatibility prompt, so they don't wait on it.
             Update.RequestResolveMissingPackages();
 
+            // Check compatibility of mods added by this download.
             if (item.Tag is HashSet<string> modsBefore)
             {
                 foreach (var mod in modConfigService.ItemsById.ToArray())

@@ -228,8 +228,8 @@ public static class Update
             var items = resolveResult.FoundDependencies.Select(x => queue.Enqueue(x, true)).ToArray();
             var states = await Task.WhenAll(items.Select(x => x.WaitForCompletionAsync())).ConfigureAwait(false);
 
-            // Stop if anything failed, else we'd loop on the same failing downloads.
-            // Retrying from the download queue triggers another resolve.
+            // Packages retry failed downloads themselves (e.g. WebDownloadablePackage).
+            // If one still failed, stop, else we'd loop on it. Retrying from the queue resolves again.
             if (states.Any(x => x != DownloadQueueItemState.Completed))
                 return;
         } 

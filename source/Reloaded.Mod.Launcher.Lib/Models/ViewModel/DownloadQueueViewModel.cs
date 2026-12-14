@@ -531,7 +531,7 @@ public class DownloadQueueItem : ObservableObject
         if (!CanRetry)
             return;
 
-        // New source per retry. The first attempt keeps the original, so a cancel before it starts isn't lost.
+        // Old source may already be cancelled.
         _tokenSource = new CancellationTokenSource();
         WasRetried = true;
         _owner.Start(this);
@@ -563,7 +563,7 @@ public class DownloadQueueItem : ObservableObject
         Error = error;
         ErrorMessage = error == null ? null : GetErrorMessage(error);
 
-        // Complete before publishing State, so a retry can't start in between & reuse this result.
+        // Set the result first. A retry can start once State changes, and must not get this result.
         _completion.TrySetResult(state);
         State = state;
     }
