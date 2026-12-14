@@ -117,7 +117,6 @@ public class DownloadQueueViewModel : ObservableObject
     public event Action<DownloadQueueItem>? ItemStarted;
 
     private readonly SemaphoreSlim _slots = new(MaxConcurrentDownloads);
-    private readonly object _summaryLock = new();
     private int _runningCount;
     private readonly LoaderConfig _config;
 
@@ -308,17 +307,14 @@ public class DownloadQueueViewModel : ObservableObject
 
     private void UpdateSummary()
     {
-        // Snapshot & write as one step, so an older snapshot can't overwrite a newer one.
-        lock (_summaryLock)
-            UpdateSummaryCore();
+        // Snapshot & write in one step.
+        // Note: Must use the Items lock. Collection changes call this while holding it.
+        lock (Items)
+            UpdateSummaryCore(Items.ToArray());
     }
 
-    private void UpdateSummaryCore()
+    private void UpdateSummaryCore(DownloadQueueItem[] items)
     {
-        DownloadQueueItem[] items;
-        lock (Items)
-            items = Items.ToArray();
-
         var active = items.Where(x => x.IsActive).ToArray();
         var downloading = active.Count(x => x.State == DownloadQueueItemState.Downloading);
         var failed = items.Count(x => x.State == DownloadQueueItemState.Failed);
