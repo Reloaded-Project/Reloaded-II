@@ -55,7 +55,26 @@ public class DownloadQueueViewModel : ObservableObject
     /// <summary>
     /// True if any download is queued, running or still stopping after being dismissed, else false.
     /// </summary>
-    public bool HasPendingWork => IsBusy || Volatile.Read(ref _runningCount) > 0;
+    /// <remarks>Reads the items directly. <see cref="IsBusy"/> may lag behind, it's updated once per UI frame.</remarks>
+    public bool HasPendingWork
+    {
+        get
+        {
+            if (Volatile.Read(ref _runningCount) > 0)
+                return true;
+
+            lock (Items)
+            {
+                for (int x = 0; x < Items.Count; x++)
+                {
+                    if (Items[x].IsActive)
+                        return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     /// <summary>
     /// Number of queued or downloading items.
@@ -118,12 +137,15 @@ public class DownloadQueueViewModel : ObservableObject
 
     private readonly SemaphoreSlim _slots = new(MaxConcurrentDownloads);
     private int _runningCount;
+    private int _summaryQueued;
+    private readonly Action _updateSummaryNow;
     private readonly LoaderConfig _config;
 
     /// <inheritdoc />
     public DownloadQueueViewModel(LoaderConfig config)
     {
         _config = config;
+        _updateSummaryNow = UpdateSummaryNow;
         ClearFinishedCommand = new RelayCommand(_ => ClearFinished());
         ToggleExpandedCommand = new RelayCommand(_ => IsExpanded = !IsExpanded);
         TogglePanelCommand = new RelayCommand(_ => SetPanelOpen(!IsPanelOpen));
@@ -171,7 +193,15 @@ public class DownloadQueueViewModel : ObservableObject
     {
         lock (Items)
         {
-            return Items.ToArray().FirstOrDefault(x => x.IsActive && string.Equals(x.Key, key, StringComparison.OrdinalIgnoreCase));
+            // Note: Index loop. foreach boxes the enumerator.
+            for (int x = 0; x < Items.Count; x++)
+            {
+                var item = Items[x];
+                if (item.IsActive && string.Equals(item.Key, key, StringComparison.OrdinalIgnoreCase))
+                    return item;
+            }
+
+            return null;
         }
     }
 
@@ -184,8 +214,12 @@ public class DownloadQueueViewModel : ObservableObject
         {
             lock (Items)
             {
-                foreach (var item in Items.Where(x => !x.IsActive).ToArray())
-                    Items.Remove(item);
+                // Backwards, so removing doesn't shift the items not yet checked.
+                for (int x = Items.Count - 1; x >= 0; x--)
+                {
+                    if (!Items[x].IsActive)
+                        Items.RemoveAt(x);
+                }
             }
         });
     }
@@ -246,8 +280,9 @@ public class DownloadQueueViewModel : ObservableObject
             var progress = new Progress<double>(d =>
             {
                 // Reports may run late or out of order on the thread pool. Ignore stale ones.
+                // Only whole % changes are visible. A 58MB download reports ~2600 times, but only ~100 whole %.
                 var value = Math.Clamp(d * 100, 0, 100);
-                if (item.State != DownloadQueueItemState.Downloading || value <= item.Progress)
+                if (item.State != DownloadQueueItemState.Downloading || Math.Floor(value) <= Math.Floor(item.Progress))
                     return;
 
                 item.Progress = value;
@@ -298,50 +333,65 @@ public class DownloadQueueViewModel : ObservableObject
         var version = Volatile.Read(ref _autoCloseVersion);
         await Task.Delay(AutoCloseDelay).ConfigureAwait(false);
 
-        DownloadQueueItem[] items;
-        lock (Items)
-            items = Items.ToArray();
-
         if (version != Volatile.Read(ref _autoCloseVersion))
             return;
 
-        if (items.Any(x => x.IsActive || x.State == DownloadQueueItemState.Failed))
-            return;
+        lock (Items)
+        {
+            for (int x = 0; x < Items.Count; x++)
+            {
+                if (Items[x].IsActive || Items[x].State == DownloadQueueItemState.Failed)
+                    return;
+            }
+        }
 
         IsPanelOpen = false;
     }
 
+    /// <summary>
+    /// Queues a summary update on the UI thread. Calls before it runs are merged into one.
+    /// </summary>
     private void UpdateSummary()
     {
-        // Note: Get resources before locking. Get() may wait on the UI thread, which may be waiting on Items.
-        var activeFormat = Resources.DownloadQueueSummaryActive.Get();
-        var idleText = Resources.DownloadQueueSummaryIdle.Get();
-        var emptyText = Resources.DownloadQueueEmpty.Get();
-        var failedFormat = Resources.DownloadQueueSummaryFailed.Get();
-
-        // Snapshot & write in one step.
-        // Note: Must use the Items lock. Collection changes call this while holding it.
-        lock (Items)
-            UpdateSummaryCore(Items.ToArray(), activeFormat, idleText, emptyText, failedFormat);
+        if (Interlocked.Exchange(ref _summaryQueued, 1) == 0)
+            ActionWrappers.ExecuteWithApplicationDispatcherAsync(_updateSummaryNow);
     }
 
-    private void UpdateSummaryCore(DownloadQueueItem[] items, string activeFormat, string idleText, string emptyText, string failedFormat)
+    private void UpdateSummaryNow()
     {
-        var active = items.Where(x => x.IsActive).ToArray();
-        var downloading = active.Count(x => x.State == DownloadQueueItemState.Downloading);
-        var failed = items.Count(x => x.State == DownloadQueueItemState.Failed);
+        // Note: Runs on the UI thread, which is the only thread that modifies Items. So no lock needed.
+        // Clear first, so changes made while this runs queue another update.
+        Volatile.Write(ref _summaryQueued, 0);
 
-        HasItems = items.Length > 0;
-        IsBusy = active.Length > 0;
-        ActiveCount = active.Length;
-        OverallProgress = active.Length > 0 ? active.Average(x => x.Progress) : 100;
+        int active = 0, downloading = 0, failed = 0;
+        double progressSum = 0;
+        for (int x = 0; x < Items.Count; x++)
+        {
+            var item = Items[x];
+            if (item.IsActive)
+            {
+                active++;
+                progressSum += item.Progress;
+                if (item.State == DownloadQueueItemState.Downloading)
+                    downloading++;
+            }
+            else if (item.State == DownloadQueueItemState.Failed)
+            {
+                failed++;
+            }
+        }
 
-        var summary = active.Length > 0
-            ? string.Format(activeFormat, downloading, active.Length - downloading)
-            : items.Length > 0 ? idleText : emptyText;
+        HasItems = Items.Count > 0;
+        IsBusy = active > 0;
+        ActiveCount = active;
+        OverallProgress = active > 0 ? progressSum / active : 100;
+
+        var summary = active > 0
+            ? string.Format(Resources.DownloadQueueSummaryActive.Get(), downloading, active - downloading)
+            : Items.Count > 0 ? Resources.DownloadQueueSummaryIdle.Get() : Resources.DownloadQueueEmpty.Get();
 
         if (failed > 0)
-            summary += " | " + string.Format(failedFormat, failed);
+            summary += " | " + string.Format(Resources.DownloadQueueSummaryFailed.Get(), failed);
 
         Summary = summary;
     }
