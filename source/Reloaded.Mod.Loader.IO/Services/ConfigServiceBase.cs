@@ -246,8 +246,12 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
         {
             // Sometimes you might get directory, then file notification, so we might get a duplicate.
             // We hackily filter out this duplicate here.
+            // Item may be missing if a refresh raced with this notification.
             var index = Items.IndexOf(existing);
-            Items[index] = itemTuple;
+            if (index >= 0)
+                Items[index] = itemTuple;
+            else
+                Items.Add(itemTuple);
         }
         else
         {
