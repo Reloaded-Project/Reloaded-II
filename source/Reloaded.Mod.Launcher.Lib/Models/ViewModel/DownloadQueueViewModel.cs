@@ -307,13 +307,19 @@ public class DownloadQueueViewModel : ObservableObject
 
     private void UpdateSummary()
     {
+        // Note: Get resources before locking. Get() may wait on the UI thread, which may be waiting on Items.
+        var activeFormat = Resources.DownloadQueueSummaryActive.Get();
+        var idleText = Resources.DownloadQueueSummaryIdle.Get();
+        var emptyText = Resources.DownloadQueueEmpty.Get();
+        var failedFormat = Resources.DownloadQueueSummaryFailed.Get();
+
         // Snapshot & write in one step.
         // Note: Must use the Items lock. Collection changes call this while holding it.
         lock (Items)
-            UpdateSummaryCore(Items.ToArray());
+            UpdateSummaryCore(Items.ToArray(), activeFormat, idleText, emptyText, failedFormat);
     }
 
-    private void UpdateSummaryCore(DownloadQueueItem[] items)
+    private void UpdateSummaryCore(DownloadQueueItem[] items, string activeFormat, string idleText, string emptyText, string failedFormat)
     {
         var active = items.Where(x => x.IsActive).ToArray();
         var downloading = active.Count(x => x.State == DownloadQueueItemState.Downloading);
@@ -325,11 +331,11 @@ public class DownloadQueueViewModel : ObservableObject
         OverallProgress = active.Length > 0 ? active.Average(x => x.Progress) : 100;
 
         var summary = active.Length > 0
-            ? string.Format(Resources.DownloadQueueSummaryActive.Get(), downloading, active.Length - downloading)
-            : items.Length > 0 ? Resources.DownloadQueueSummaryIdle.Get() : Resources.DownloadQueueEmpty.Get();
+            ? string.Format(activeFormat, downloading, active.Length - downloading)
+            : items.Length > 0 ? idleText : emptyText;
 
         if (failed > 0)
-            summary += " | " + string.Format(Resources.DownloadQueueSummaryFailed.Get(), failed);
+            summary += " | " + string.Format(failedFormat, failed);
 
         Summary = summary;
     }
@@ -464,6 +470,8 @@ public class DownloadQueueItem : ObservableObject
         if (!CanRetry)
             return;
 
+        // New source per retry. The first attempt keeps the original, so a cancel before it starts isn't lost.
+        _tokenSource = new CancellationTokenSource();
         WasRetried = true;
         _owner.Start(this);
     }
@@ -479,7 +487,6 @@ public class DownloadQueueItem : ObservableObject
 
     internal CancellationToken BeginAttempt()
     {
-        _tokenSource = new CancellationTokenSource();
         if (_completion.Task.IsCompleted)
             _completion = new TaskCompletionSource<DownloadQueueItemState>(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -494,8 +501,10 @@ public class DownloadQueueItem : ObservableObject
     {
         Error = error;
         ErrorMessage = error == null ? null : GetErrorMessage(error);
-        State = state;
+
+        // Complete before publishing State, so a retry can't start in between & reuse this result.
         _completion.TrySetResult(state);
+        State = state;
     }
 
     private static string GetErrorMessage(Exception e)
