@@ -244,7 +244,12 @@ public class DownloadQueueViewModel : ObservableObject
 
             var progress = new Progress<double>(d =>
             {
-                item.Progress = Math.Clamp(d * 100, 0, 100);
+                // Reports may run late or out of order on the thread pool. Ignore stale ones.
+                var value = Math.Clamp(d * 100, 0, 100);
+                if (item.State != DownloadQueueItemState.Downloading || value <= item.Progress)
+                    return;
+
+                item.Progress = value;
                 UpdateSummary();
             });
 

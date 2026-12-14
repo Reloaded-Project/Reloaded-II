@@ -12,6 +12,7 @@ public static class Startup
 {
     private static Dictionary<string, string> _commandLineArguments = new();
     private static readonly List<string> _pendingDownloads = new();
+    private static bool _queueReady;
 
     /// <summary>
     /// Populates Command Lin
@@ -66,6 +67,10 @@ public static class Startup
             result = true;
         }
 
+        // Listen early, so one-clicks during startup don't open another launcher.
+        if (!result)
+            DownloadForwarder.StartServer(OnDownloadForwarded);
+
         return result;
     }
 
@@ -119,20 +124,38 @@ public static class Startup
     }
 
     /// <summary>
-    /// Queues downloads passed via command line (one-click) and listens for downloads
-    /// forwarded from other instances. Call once services are set up.
+    /// Queues downloads passed via command line (one-click) or forwarded from other instances
+    /// during startup. Call once services are set up.
     /// </summary>
     public static void ProcessPendingDownloads()
     {
-        foreach (var url in _pendingDownloads)
-            QueueDownload(url);
-
-        _pendingDownloads.Clear();
-        DownloadForwarder.StartServer(url =>
+        string[] urls;
+        lock (_pendingDownloads)
         {
-            QueueDownload(NormalizeDownloadUrl(url));
-            ActionWrappers.ExecuteWithApplicationDispatcherAsync(BringMainWindowToFront);
-        });
+            _queueReady = true;
+            urls = _pendingDownloads.ToArray();
+            _pendingDownloads.Clear();
+        }
+
+        foreach (var url in urls)
+            QueueDownload(url);
+    }
+
+    private static void OnDownloadForwarded(string url)
+    {
+        url = NormalizeDownloadUrl(url);
+        lock (_pendingDownloads)
+        {
+            // Queue isn't set up yet. Picked up by ProcessPendingDownloads.
+            if (!_queueReady)
+            {
+                _pendingDownloads.Add(url);
+                return;
+            }
+        }
+
+        QueueDownload(url);
+        ActionWrappers.ExecuteWithApplicationDispatcherAsync(BringMainWindowToFront);
     }
 
     private static void QueueDownload(string downloadUrl)

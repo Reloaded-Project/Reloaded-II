@@ -71,7 +71,9 @@ public static class DownloadForwarder
                     using var reader = new StreamReader(server, Encoding.UTF8, false, 1024, leaveOpen: true);
                     await using var writer = new StreamWriter(server, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
 
-                    var url = await reader.ReadLineAsync().ConfigureAwait(false);
+                    // Don't let a client that never sends block the pipe.
+                    using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    var url = await reader.ReadLineAsync(timeout.Token).ConfigureAwait(false);
                     if (string.IsNullOrWhiteSpace(url))
                         continue;
 
