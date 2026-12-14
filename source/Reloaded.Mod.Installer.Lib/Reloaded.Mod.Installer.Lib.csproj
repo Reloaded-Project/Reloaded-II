@@ -34,7 +34,7 @@
         <PackageReference Include="System.Memory" Version="4.6.3" />
         <PackageReference Include="System.Net.Http" Version="4.3.4" />
         <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" />
-        <PackageReference Include="System.Text.Json" Version="10.0.0" />
+        <PackageReference Include="System.Text.Json" Version="10.0.16" />
     </ItemGroup>
 
     <ItemGroup>

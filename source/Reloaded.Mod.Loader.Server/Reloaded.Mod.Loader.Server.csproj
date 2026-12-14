@@ -37,6 +37,8 @@
     <PackageReference Include="Reloaded.Messaging.Extras.Runtime" Version="2.0.0" />
     <PackageReference Include="Reloaded.Messaging.Host.LiteNetLib" Version="2.0.2" />
     <PackageReference Include="Reloaded.Messaging.Serializer.MessagePack" Version="2.0.1" />
+    <!-- to pin vuln in transitive dep -->
+    <PackageReference Include="MessagePack" Version="2.5.307" />
   </ItemGroup>
 	
   <ItemGroup>
