@@ -59,6 +59,9 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
         ConfigDirectory = configDirectory;
         ItemFileName    = itemFileName;
         _getAllConfigs  = getAllConfigs;
+
+        // Handlers run on background threads and must never throw
+        // An exception there takes down the whole process
         _renameWatcher          = Create(ConfigDirectory, null, OnRename, FileSystemWatcherEvents.Renamed, true, "*.json", useBigBuffers);
         _createFolderWatcher    = Create(ConfigDirectory, OnCreateFolder, null, FileSystemWatcherEvents.Created, true, "*.*", useBigBuffers);
         _createFileWatcher      = Create(ConfigDirectory, OnCreateFile, null, FileSystemWatcherEvents.Created, true, "*.json", useBigBuffers);
@@ -153,7 +156,11 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
             return;
 
         // Read configurations from subdirectories within the current path.
-        var configs = ConfigReader<TConfigType>.ReadConfigurations(Path.TrimEndingDirectorySeparator(e.FullPath), ItemFileName, maxDepth: int.MaxValue, recurseOnFound: false);
+        // The folder might get deleted while we're reading it
+        List<PathTuple<TConfigType>> configs;
+        try { configs = ConfigReader<TConfigType>.ReadConfigurations(Path.TrimEndingDirectorySeparator(e.FullPath), ItemFileName, maxDepth: int.MaxValue, recurseOnFound: false); }
+        catch (Exception) { return; }
+
         foreach (var config in configs)
         {
             _context.Post(() => AddItem(config));
@@ -218,22 +225,12 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
 
     private void CreateFileHandler(string fullPath)
     {
-        if (IsFileInItemFolder(fullPath) && IsFileConfigFile(fullPath))
-        {
-            var config = IConfig<TConfigType>.FromPath(fullPath);
+        // Use the Try variant as the file might get deleted before we can read it
+        if (IsFileInItemFolder(fullPath) && IsFileConfigFile(fullPath) && ConfigReader<TConfigType>.TryReadConfiguration(fullPath, out var config))
             _context.Post(() => AddItem(new PathTuple<TConfigType>(fullPath, config)));
-        }
     }
 
-    private void OnUpdateFile(object sender, FileSystemEventArgs e)
-    {
-        var fullPath = e.FullPath;
-        if (IsFileInItemFolder(fullPath) && IsFileConfigFile(fullPath))
-        {
-            var config = IConfig<TConfigType>.FromPath(fullPath);
-            _context.Post(() => AddItem(new PathTuple<TConfigType>(fullPath, config)));
-        }
-    }
+    private void OnUpdateFile(object sender, FileSystemEventArgs e) => CreateFileHandler(e.FullPath);
 
     protected virtual void AddItem(PathTuple<TConfigType> itemTuple)
     {
