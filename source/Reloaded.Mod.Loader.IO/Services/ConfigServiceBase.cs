@@ -153,7 +153,11 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
             return;
 
         // Read configurations from subdirectories within the current path.
-        var configs = ConfigReader<TConfigType>.ReadConfigurations(Path.TrimEndingDirectorySeparator(e.FullPath), ItemFileName, maxDepth: int.MaxValue, recurseOnFound: false);
+        // Note: Folder may be deleted mid-scan; runs on watcher thread, so don't throw.
+        List<PathTuple<TConfigType>> configs;
+        try { configs = ConfigReader<TConfigType>.ReadConfigurations(Path.TrimEndingDirectorySeparator(e.FullPath), ItemFileName, maxDepth: int.MaxValue, recurseOnFound: false); }
+        catch (Exception) { return; }
+
         foreach (var config in configs)
         {
             _context.Post(() => AddItem(config));
@@ -218,22 +222,12 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
 
     private void CreateFileHandler(string fullPath)
     {
-        if (IsFileInItemFolder(fullPath) && IsFileConfigFile(fullPath))
-        {
-            var config = IConfig<TConfigType>.FromPath(fullPath);
+        // Note: Runs on watcher thread, so must not throw; file may be deleted before we read it.
+        if (IsFileInItemFolder(fullPath) && IsFileConfigFile(fullPath) && ConfigReader<TConfigType>.TryReadConfiguration(fullPath, out var config))
             _context.Post(() => AddItem(new PathTuple<TConfigType>(fullPath, config)));
-        }
     }
 
-    private void OnUpdateFile(object sender, FileSystemEventArgs e)
-    {
-        var fullPath = e.FullPath;
-        if (IsFileInItemFolder(fullPath) && IsFileConfigFile(fullPath))
-        {
-            var config = IConfig<TConfigType>.FromPath(fullPath);
-            _context.Post(() => AddItem(new PathTuple<TConfigType>(fullPath, config)));
-        }
-    }
+    private void OnUpdateFile(object sender, FileSystemEventArgs e) => CreateFileHandler(e.FullPath);
 
     protected virtual void AddItem(PathTuple<TConfigType> itemTuple)
     {

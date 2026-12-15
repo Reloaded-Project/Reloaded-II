@@ -55,7 +55,7 @@ public static class IOEx
     {
         FileStream stream;
 
-        while ((stream = TryOpenOrCreateFileStream(filePath, mode, access)) == null) 
+        while ((stream = TryOpenFileStreamWhileLocked(filePath, mode, access)) == null)
         {
             if (token.IsCancellationRequested)
                 return null;
@@ -76,7 +76,7 @@ public static class IOEx
     public static async Task<FileStream> OpenFileAsync(string filePath, FileMode mode = FileMode.OpenOrCreate, FileAccess access = FileAccess.ReadWrite, CancellationToken token = default)
     {
         FileStream stream;
-        while ((stream = TryOpenOrCreateFileStream(filePath, mode, access)) == null)
+        while ((stream = TryOpenFileStreamWhileLocked(filePath, mode, access)) == null)
         {
             if (token.IsCancellationRequested)
                 return null;
@@ -103,6 +103,27 @@ public static class IOEx
         }
         catch (IOException)
         {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Tries to open a stream for a specified file.
+    /// Returns null if it fails due to file lock, throws if the file or directory is missing.
+    /// </summary>
+    private static FileStream TryOpenFileStreamWhileLocked(string filePath, FileMode mode, FileAccess access)
+    {
+        try
+        {
+            return File.Open(filePath, mode, access);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return null;
+        }
+        catch (IOException e) when (e is not FileNotFoundException and not DirectoryNotFoundException)
+        {
+            // Note: Missing file/dir won't come back by waiting, so let caller handle it.
             return null;
         }
     }
@@ -297,18 +318,25 @@ public static class IOEx
     [MethodImpl(MethodImplOptions.AggressiveInlining | MethodImplOptions.AggressiveOptimization)]
     private static void GetFilesExDirectories_Generic(string directory, string fileName, int maxDepth, int minDepth, int currentDepth, List<string> files, bool recurseOnFound = false)
     {
-        var stopSearch = false;
-        if (currentDepth >= minDepth - 1 && currentDepth < maxDepth)
+        try
         {
-            var foundFiles = GetFilesInDirectory(directory, fileName);
-            stopSearch = foundFiles.Length > 0 && !recurseOnFound;
-            files.AddRange(foundFiles);
+            var stopSearch = false;
+            if (currentDepth >= minDepth - 1 && currentDepth < maxDepth)
+            {
+                var foundFiles = GetFilesInDirectory(directory, fileName);
+                stopSearch = foundFiles.Length > 0 && !recurseOnFound;
+                files.AddRange(foundFiles);
+            }
+
+            if (currentDepth + 1 >= maxDepth || stopSearch) 
+                return;
+
+            foreach (var subdir in Directory.GetDirectories(directory))
+                GetFilesExDirectories_Generic(subdir, fileName, maxDepth, minDepth, currentDepth + 1, files);
         }
-
-        if (currentDepth + 1 >= maxDepth || stopSearch) 
-            return;
-
-        foreach (var subdir in Directory.GetDirectories(directory))
-            GetFilesExDirectories_Generic(subdir, fileName, maxDepth, minDepth, currentDepth + 1, files);
+        catch (DirectoryNotFoundException)
+        {
+            // Deleted mid-scan, skip it (matches Windows path).
+        }
     }
 }
