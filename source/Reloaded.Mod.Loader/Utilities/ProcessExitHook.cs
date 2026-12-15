@@ -15,9 +15,11 @@ public class ProcessExitHook
     public ProcessExitHook(Action codeToRun, IReloadedHooks hooks) : this(hooks) => OnProcessExit += codeToRun;
     public ProcessExitHook(IReloadedHooks hooks)
     {
-        // Hook native import for ExitProcess. (So we can save log on exit)
-        var kernel32 = Kernel32.GetModuleHandle("kernel32.dll");
-        var address = Kernel32.GetProcAddress(kernel32, "ExitProcess");
+        // Hook RtlExitUserProcess, both kernel32 & KernelBase's ExitProcess end up here. (So we can save log on exit)
+        var address = Kernel32.GetProcAddress(Kernel32.GetModuleHandle("ntdll.dll"), "RtlExitUserProcess");
+        if (address == IntPtr.Zero)
+            address = Kernel32.GetProcAddress(Kernel32.GetModuleHandle("kernel32.dll"), "ExitProcess");
+
         if (address != IntPtr.Zero)
             _exitProcessHook = hooks.CreateHook<ExitProcess>(ExitProcessImpl, address).Activate();
     }
