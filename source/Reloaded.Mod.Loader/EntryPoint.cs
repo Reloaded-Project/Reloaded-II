@@ -261,7 +261,7 @@ public static class EntryPoint
             using var crashDumpFile = new FileStream(dumpPath, FileMode.OpenOrCreate, FileAccess.ReadWrite);
             var exceptionInfo = new Kernel32.MinidumpExceptionInformation()
             {
-                ThreadId = Kernel32.GetCurrentThread(),
+                ThreadId = Kernel32.GetCurrentThreadId(),
                 ExceptionPointers = (IntPtr)exceptionPointers,
                 ClientPointers = true
             };
