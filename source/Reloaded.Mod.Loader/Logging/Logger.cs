@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Reloaded.Mod.Loader.Logging;
 
 public class Logger : ILogger
@@ -13,6 +15,23 @@ public class Logger : ILogger
 
     public Action<CancellationToken> WaitForConsoleInitFunc;
 
+    /// <summary>
+    /// Executed when <see cref="OutputEncoding"/> changes.
+    /// </summary>
+    public event Action OnOutputEncodingChanged;
+
+    /// <inheritdoc />
+    public Encoding OutputEncoding
+    {
+        get => _outputEncoding;
+        set
+        {
+            _outputEncoding = value ?? throw new ArgumentNullException(nameof(value));
+            OnOutputEncodingChanged?.Invoke();
+        }
+    }
+
+    private Encoding _outputEncoding = Encoding.UTF8;
     private BlockingCollection<LogMessage> _messages = new BlockingCollection<LogMessage>();
     private Thread _loggingThread;
     private CancellationTokenSource _cancellationToken = new CancellationTokenSource();

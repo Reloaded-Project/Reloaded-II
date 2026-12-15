@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Reloaded.Mod.Loader.Logging;
 
 /// <summary>
@@ -28,4 +30,7 @@ public class ColorfulConsoleProxy : IConsoleProxy
 
     /// <inheritdoc />
     public void SetCursorPosition(int left, int top) => Colorful.Console.SetCursorPosition(left, top);
+
+    /// <inheritdoc />
+    public void SetOutputEncoding(Encoding encoding) => Colorful.Console.OutputEncoding = encoding;
 }

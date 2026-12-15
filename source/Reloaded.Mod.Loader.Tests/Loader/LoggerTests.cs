@@ -55,4 +55,33 @@ public class LoggerTests
         // Assert
         Assert.Equal(count, file.Count);
     }
+
+    [Fact]
+    public void OutputEncoding_Defaults_To_Utf8()
+    {
+        var logger = new Logger();
+        Assert.Same(Encoding.UTF8, logger.OutputEncoding);
+    }
+
+    [Fact]
+    public void OutputEncoding_Set_Raises_Changed()
+    {
+        // Arrange
+        var logger = new Logger();
+        Encoding received = null;
+        logger.OnOutputEncodingChanged += () => received = logger.OutputEncoding;
+
+        // Act
+        logger.OutputEncoding = Encoding.Unicode;
+
+        // Assert
+        Assert.Same(Encoding.Unicode, received);
+    }
+
+    [Fact]
+    public void OutputEncoding_Set_Null_Throws()
+    {
+        var logger = new Logger();
+        Assert.Throws<ArgumentNullException>(() => logger.OutputEncoding = null);
+    }
 }

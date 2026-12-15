@@ -1,6 +1,6 @@
 namespace Reloaded.Mod.Interfaces;
 
-public interface ILogger : ILoggerV4
+public interface ILogger : ILoggerV5
 {
 
 

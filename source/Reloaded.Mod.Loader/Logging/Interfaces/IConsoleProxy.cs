@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Reloaded.Mod.Loader.Logging.Interfaces;
 
 public interface IConsoleProxy
@@ -10,4 +12,5 @@ public interface IConsoleProxy
     void SetForeColor(Color color);
     void SetBackColor(Color color);
     void SetCursorPosition(int left, int top);
+    void SetOutputEncoding(Encoding encoding);
 }

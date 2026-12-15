@@ -1,3 +1,5 @@
+using System.Text;
+
 namespace Reloaded.Mod.Loader.Logging;
 
 /// <summary>
@@ -40,4 +42,7 @@ public class SystemConsoleProxy : IConsoleProxy
 
     /// <inheritdoc />
     public void SetCursorPosition(int left, int top) => System.Console.SetCursorPosition(left, top);
+
+    /// <inheritdoc />
+    public void SetOutputEncoding(Encoding encoding) => System.Console.OutputEncoding = encoding;
 }
