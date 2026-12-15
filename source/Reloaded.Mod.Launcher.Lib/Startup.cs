@@ -11,6 +11,8 @@ namespace Reloaded.Mod.Launcher.Lib;
 public static class Startup
 {
     private static Dictionary<string, string> _commandLineArguments = new();
+    private static readonly List<string> _pendingDownloads = new();
+    private static bool _queueReady;
 
     /// <summary>
     /// Populates Command Lin
@@ -41,9 +43,12 @@ public static class Startup
         // Check if Download Mod
         if (_commandLineArguments.TryGetValue(Constants.ParameterDownload, out string? downloadUrl))
         {
-            InitControllerSupport();
-            DownloadModAndExit(downloadUrl);
-            result = true;
+            // Forward to running instance if there is one, else queue for this instance.
+            downloadUrl = NormalizeDownloadUrl(downloadUrl);
+            if (DownloadForwarder.TryForward(downloadUrl))
+                result = true;
+            else
+                _pendingDownloads.Add(downloadUrl);
         }
 
         // Check if Reloaded 2 Pack Download
@@ -61,6 +66,10 @@ public static class Startup
             OpenPackAndExit(r2PackLocation);
             result = true;
         }
+
+        // Listen early, so one-clicks during startup don't open another launcher.
+        if (!result)
+            DownloadForwarder.StartServer(OnDownloadForwarded);
 
         return result;
     }
@@ -106,54 +115,72 @@ public static class Startup
         }
     }
 
-    // Excluding most likely unused code from JIT
-    [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void DownloadModAndExit(string downloadUrl)
+    private static string NormalizeDownloadUrl(string downloadUrl)
     {
         if (downloadUrl.StartsWith($"{Constants.ReloadedProtocol}:", StringComparison.InvariantCultureIgnoreCase))
             downloadUrl = downloadUrl.Substring(Constants.ReloadedProtocol.Length + 1);
 
-        var package = new WebDownloadablePackage(new Uri(downloadUrl), true);
-        var viewModel = new DownloadPackageViewModel(package, IoC.Get<LoaderConfig>());
-        _ = viewModel.StartDownloadAsync();
-
-        Actions.ShowFetchPackageDialog(viewModel);
-        Update.ResolveMissingPackages();
-
-        // Ensure downloaded mod(s) all at least advertise 1 compatible App (if not universal)
-        AssertAllModsHaveAtLeastOneCompatibleApp();
-
-        Actions.DisplayMessagebox(Resources.PackageDownloaderDownloadCompleteTitle.Get(), Resources.PackageDownloaderDownloadCompleteDescription.Get(), new Actions.DisplayMessageBoxParams()
-        {
-            Type = Actions.MessageBoxType.Ok,
-            StartupLocation = Actions.WindowStartupLocation.CenterScreen,
-            Timeout = TimeSpan.FromSeconds(8)
-        });
+        return downloadUrl;
     }
 
-    private static void AssertAllModsHaveAtLeastOneCompatibleApp()
+    /// <summary>
+    /// Queues downloads passed via command line (one-click) or forwarded from other instances
+    /// during startup. Call once services are set up.
+    /// </summary>
+    public static void ProcessPendingDownloads()
     {
-        var loaderConfig = IoC.Get<LoaderConfig>();
-        var modConfigDir = loaderConfig.GetModConfigDirectory();
-        var modConfig = ModConfig.GetAllMods(modConfigDir);
-        var oldItemsById = modConfig.ToDictionary(
-            x => x.Config.ModId,
-            x => x,
-            StringComparer.OrdinalIgnoreCase
-        );
-
-        modConfig = ModConfig.GetAllMods(modConfigDir);
-        var itemsById = modConfig.ToDictionary(x => x.Config.ModId, x => x, StringComparer.OrdinalIgnoreCase);
-        foreach (var item in itemsById.ToArray())
+        string[] urls;
+        lock (_pendingDownloads)
         {
-            if (!oldItemsById.ContainsKey(item.Key))
+            _queueReady = true;
+            urls = _pendingDownloads.ToArray();
+            _pendingDownloads.Clear();
+        }
+
+        foreach (var url in urls)
+            QueueDownload(url);
+    }
+
+    private static void OnDownloadForwarded(string url)
+    {
+        url = NormalizeDownloadUrl(url);
+        lock (_pendingDownloads)
+        {
+            // Queue isn't set up yet. Picked up by ProcessPendingDownloads.
+            if (!_queueReady)
             {
-                ModValidationHelper.ValidateModAppCompatibility(
-                    item.Value,
-                    IoC.Get<ApplicationConfigService>(),
-                    IoC.Get<ModConfigService>());
+                _pendingDownloads.Add(url);
+                return;
             }
         }
+
+        QueueDownload(url);
+        ActionWrappers.ExecuteWithApplicationDispatcherAsync(BringMainWindowToFront);
+    }
+
+    private static void QueueDownload(string downloadUrl)
+    {
+        if (!Uri.TryCreate(downloadUrl, UriKind.Absolute, out var uri))
+            return;
+
+        var package = new WebDownloadablePackage(uri, true);
+        // One-click packages have no ID. Use the URL, so clicking twice doesn't download twice.
+        IoC.GetConstant<DownloadQueueViewModel>().Enqueue(package, key: uri.AbsoluteUri);
+    }
+
+    private static void BringMainWindowToFront()
+    {
+        var window = System.Windows.Application.Current?.MainWindow;
+        if (window == null)
+            return;
+
+        if (window.WindowState == System.Windows.WindowState.Minimized)
+            window.WindowState = System.Windows.WindowState.Normal;
+
+        window.Activate();
+        window.Topmost = true; // Hack: Activate alone doesn't bring window over browser.
+        window.Topmost = false;
+        window.Focus();
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]

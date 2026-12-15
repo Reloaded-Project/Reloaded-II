@@ -234,4 +234,23 @@ public static class Resources
     public static IDictionaryResource<string> AppSelectionQuestion { get; set; }
     public static IDictionaryResource<string> Yes { get; set; }
     public static IDictionaryResource<string> No { get; set; }
+
+    // Update 1.32.0: In-window Download Queue
+    public static IDictionaryResource<string> DownloadQueueTitle { get; set; }
+    public static IDictionaryResource<string> DownloadQueueSummaryActive { get; set; }
+    public static IDictionaryResource<string> DownloadQueueSummaryIdle { get; set; }
+    public static IDictionaryResource<string> DownloadQueueSummaryFailed { get; set; }
+    public static IDictionaryResource<string> DownloadQueueStateQueued { get; set; }
+    public static IDictionaryResource<string> DownloadQueueStateCompleted { get; set; }
+    public static IDictionaryResource<string> DownloadQueueStateFailed { get; set; }
+    public static IDictionaryResource<string> DownloadQueueStateCancelled { get; set; }
+    public static IDictionaryResource<string> DownloadQueueErrorTimeout { get; set; }
+    public static IDictionaryResource<string> DownloadQueueRetry { get; set; }
+    public static IDictionaryResource<string> DownloadQueueCancel { get; set; }
+    public static IDictionaryResource<string> DownloadQueueDismiss { get; set; }
+    public static IDictionaryResource<string> DownloadQueueClearFinished { get; set; }
+    public static IDictionaryResource<string> DownloadQueueDependency { get; set; }
+    public static IDictionaryResource<string> DownloadQueueEmpty { get; set; }
+    public static IDictionaryResource<string> DownloadQueueClose { get; set; }
+    public static IDictionaryResource<string> DownloadQueueLaunchBlocked { get; set; }
 }
