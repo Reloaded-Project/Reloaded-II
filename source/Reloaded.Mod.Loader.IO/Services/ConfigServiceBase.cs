@@ -59,6 +59,9 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
         ConfigDirectory = configDirectory;
         ItemFileName    = itemFileName;
         _getAllConfigs  = getAllConfigs;
+
+        // Handlers run on background threads and must never throw
+        // An exception there takes down the whole process
         _renameWatcher          = Create(ConfigDirectory, null, OnRename, FileSystemWatcherEvents.Renamed, true, "*.json", useBigBuffers);
         _createFolderWatcher    = Create(ConfigDirectory, OnCreateFolder, null, FileSystemWatcherEvents.Created, true, "*.*", useBigBuffers);
         _createFileWatcher      = Create(ConfigDirectory, OnCreateFile, null, FileSystemWatcherEvents.Created, true, "*.json", useBigBuffers);
@@ -153,7 +156,7 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
             return;
 
         // Read configurations from subdirectories within the current path.
-        // Note: Folder may be deleted mid-scan; runs on watcher thread, so don't throw.
+        // The folder might get deleted while we're reading it
         List<PathTuple<TConfigType>> configs;
         try { configs = ConfigReader<TConfigType>.ReadConfigurations(Path.TrimEndingDirectorySeparator(e.FullPath), ItemFileName, maxDepth: int.MaxValue, recurseOnFound: false); }
         catch (Exception) { return; }
@@ -222,7 +225,7 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
 
     private void CreateFileHandler(string fullPath)
     {
-        // Note: Runs on watcher thread, so must not throw; file may be deleted before we read it.
+        // Use the Try variant as the file might get deleted before we can read it
         if (IsFileInItemFolder(fullPath) && IsFileConfigFile(fullPath) && ConfigReader<TConfigType>.TryReadConfiguration(fullPath, out var config))
             _context.Post(() => AddItem(new PathTuple<TConfigType>(fullPath, config)));
     }

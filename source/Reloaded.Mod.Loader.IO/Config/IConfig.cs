@@ -68,7 +68,7 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
                 result.SanitizeConfig();
                 return result;
             }
-            // Note: Missing file/dir won't come back by waiting, so don't retry.
+            // No point retrying if the file is gone
             catch (Exception e) when (e is not FileNotFoundException and not DirectoryNotFoundException)
             {
                 if (numAttempts >= 6)
@@ -117,7 +117,7 @@ public interface IConfig<TType> : IConfig where TType : IConfig<TType>, new()
                 result.SanitizeConfig();
                 return result;
             }
-            // Note: Missing file/dir won't come back by waiting, so don't retry.
+            // No point retrying if the file is gone
             catch (Exception e) when (e is not FileNotFoundException and not DirectoryNotFoundException)
             {
                 if (numAttempts >= 6)

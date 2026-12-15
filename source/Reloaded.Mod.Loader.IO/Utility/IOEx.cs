@@ -109,7 +109,8 @@ public static class IOEx
 
     /// <summary>
     /// Tries to open a stream for a specified file.
-    /// Returns null if it fails due to file lock, throws if the file or directory is missing.
+    /// Returns null if it fails due to file lock.
+    /// Throws if the file or directory doesn't exist.
     /// </summary>
     private static FileStream TryOpenFileStreamWhileLocked(string filePath, FileMode mode, FileAccess access)
     {
@@ -123,7 +124,7 @@ public static class IOEx
         }
         catch (IOException e) when (e is not FileNotFoundException and not DirectoryNotFoundException)
         {
-            // Note: Missing file/dir won't come back by waiting, so let caller handle it.
+            // Let missing files and folders throw
             return null;
         }
     }
@@ -336,7 +337,7 @@ public static class IOEx
         }
         catch (DirectoryNotFoundException)
         {
-            // Deleted mid-scan, skip it (matches Windows path).
+            // Directory got deleted while we were searching
         }
     }
 }
