@@ -41,6 +41,12 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
     private FileSystemWatcher _deleteDirectoryWatcher;
     private FileSystemWatcher _renameDirectoryWatcher;
     private SynchronizationContext _context = SynchronizationContext.Current;
+
+    // Lock for ItemsByPath and ItemsByFolder
+    private readonly object _itemsLock = new();
+
+    // Lock for Items when we don't have a context
+    private readonly object _noContextLock = new();
     private Func<List<PathTuple<TConfigType>>> _getAllConfigs;
 
     /// <summary>
@@ -100,17 +106,21 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
             var itemTuples = _getAllConfigs();
 
             // Set new collection of mods by path.
-            ItemsByPath.Clear();
-            ItemsByFolder.Clear();
-            foreach (var item in itemTuples)
+            lock (_itemsLock)
             {
-                ItemsByPath[item.Path] = item;
-                ItemsByFolder[Path.GetDirectoryName(item.Path)] = item;
+                ItemsByPath.Clear();
+                ItemsByFolder.Clear();
+                foreach (var item in itemTuples)
+                {
+                    ItemsByPath[item.Path] = item;
+                    ItemsByFolder[Path.GetDirectoryName(item.Path)] = item;
+                }
             }
 
             if (executeImmediately)
             {
-                Collections.ModifyObservableCollection(Items, itemTuples);
+                lock (_noContextLock)
+                    Collections.ModifyObservableCollection(Items, itemTuples);
             }
             else
             {
@@ -132,8 +142,8 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
         CreateFileHandler(e.FullPath);
 
         // Remove item if renamed from valid config file.
-        if (ItemsByPath.TryGetValue(e.OldFullPath, out var mod))
-            _context.Post(() => RemoveItem(mod));
+        if (TryGetByPath(e.OldFullPath, out var mod))
+            Dispatch(() => RemoveItem(mod));
     }
 
     private void OnRenameDirectory(object sender, RenamedEventArgs e)
@@ -163,7 +173,7 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
 
         foreach (var config in configs)
         {
-            _context.Post(() => AddItem(config));
+            Dispatch(() => AddItem(config));
         }
     }
 
@@ -171,52 +181,53 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
 
     private void OnDeleteDirectory(object sender, FileSystemEventArgs e)
     {
-        var deletedPath = e.FullPath;
-
-        // Fast path: If we're directly deleting a known folder, then there can not be any subfolders,
-        // as we don't allow mods inside mods.
-        var isDirectFolder = ItemsByFolder.TryGetValue(deletedPath, out var directMod);
-        if (isDirectFolder)
+        // Renamed folders come with a trailing slash
+        var deletedPath = Path.TrimEndingDirectorySeparator(e.FullPath);
+        PathTuple<TConfigType> directMod;
+        List<PathTuple<TConfigType>> nestedMods = null;
+        lock (_itemsLock)
         {
-            _context.Post(() =>
+            // Fast path: If we're directly deleting a known folder, then there can not be any subfolders,
+            // as we don't allow mods inside mods.
+            if (!ItemsByFolder.TryGetValue(deletedPath, out directMod))
             {
-                RemoveItem(directMod);
-            });
-            return;
-        }
-        
-        // We need paths with trailing slashes in the case of:
-        // - Mod A/ModZ
-        // - Mod A Extra/ModZ
-        // We don't want to match 'Mod A Extra' when we're looking for 'Mod A'.
-        if (!Path.EndsInDirectorySeparator(deletedPath))
-            deletedPath += Path.DirectorySeparatorChar;
-        
-        // Otherwise iterate over all possible subfolders.
-        // This is a bit inefficient, but with nested mods, it's the only way (without creating a whole tree of nodes).
-        // Can rack up upwards of 20ms in huge mod directories.
-        foreach (var item in ItemsByFolder.ToArray())
-        {
-            var modFolder = item.Key;
-            if (!Path.EndsInDirectorySeparator(modFolder))
-                modFolder += Path.DirectorySeparatorChar;
-            
-            var shouldRemove = modFolder.StartsWith(deletedPath, StringComparison.OrdinalIgnoreCase);
-            if (shouldRemove)
-            { 
-                _context.Post(() =>
+                // Otherwise iterate over all possible subfolders.
+                // This is a bit inefficient, but with nested mods, it's the only way (without creating a whole tree of nodes).
+                foreach (var item in ItemsByFolder)
                 {
-                    RemoveItem(item.Value);
-                });
+                    if (IsSameOrSubfolder(item.Key, deletedPath))
+                        (nestedMods ??= new List<PathTuple<TConfigType>>()).Add(item.Value);
+                }
             }
         }
+
+        if (directMod != null)
+            Dispatch(() => RemoveItem(directMod));
+        else if (nestedMods != null)
+            Dispatch(() => nestedMods.ForEach(RemoveItem));
+    }
+
+    /// <summary>
+    /// Checks if a folder is the given parent folder or inside it.
+    /// </summary>
+    private static bool IsSameOrSubfolder(string folder, string parent)
+    {
+        if (!folder.StartsWith(parent, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (folder.Length == parent.Length)
+            return true;
+
+        // We don't want to match 'Mod A Extra' when we're looking for 'Mod A'
+        var next = folder[parent.Length];
+        return next == Path.DirectorySeparatorChar || next == Path.AltDirectorySeparatorChar;
     }
 
     private void OnDeleteFile(object sender, FileSystemEventArgs e)
     {
-        if (ItemsByPath.TryGetValue(e.FullPath, out var mod))
+        if (TryGetByPath(e.FullPath, out var mod))
         {
-            _context.Post(() =>
+            Dispatch(() =>
             {
                 RemoveItem(mod);
             });
@@ -227,7 +238,7 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
     {
         // Use the Try variant as the file might get deleted before we can read it
         if (IsFileInItemFolder(fullPath) && IsFileConfigFile(fullPath) && ConfigReader<TConfigType>.TryReadConfiguration(fullPath, out var config))
-            _context.Post(() => AddItem(new PathTuple<TConfigType>(fullPath, config)));
+            Dispatch(() => AddItem(new PathTuple<TConfigType>(fullPath, config)));
     }
 
     private void OnUpdateFile(object sender, FileSystemEventArgs e) => CreateFileHandler(e.FullPath);
@@ -235,10 +246,16 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
     protected virtual void AddItem(PathTuple<TConfigType> itemTuple)
     {
         // Check for existing item.
-        bool alreadyHasItem = ItemsByPath.TryGetValue(itemTuple.Path, out var existing);
-        
-        ItemsByPath[itemTuple.Path] = itemTuple;
-        ItemsByFolder[Path.GetDirectoryName(itemTuple.Path)] = itemTuple;
+        var folder = Path.GetDirectoryName(itemTuple.Path);
+        bool alreadyHasItem;
+        PathTuple<TConfigType> existing;
+        lock (_itemsLock)
+        {
+            alreadyHasItem = ItemsByPath.TryGetValue(itemTuple.Path, out existing);
+            ItemsByPath[itemTuple.Path] = itemTuple;
+            ItemsByFolder[folder] = itemTuple;
+        }
+
         if (alreadyHasItem)
         {
             // Sometimes you might get directory, then file notification, so we might get a duplicate.
@@ -259,10 +276,36 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
 
     private void RemoveItem(PathTuple<TConfigType> itemTuple)
     {
-        ItemsByPath.Remove(itemTuple.Path);
-        ItemsByFolder.Remove(Path.GetDirectoryName(itemTuple.Path));
+        var folder = Path.GetDirectoryName(itemTuple.Path);
+        lock (_itemsLock)
+        {
+            ItemsByPath.Remove(itemTuple.Path);
+            ItemsByFolder.Remove(folder);
+        }
+
         Items.Remove(itemTuple);
         OnRemoveItem?.Invoke(itemTuple);
+    }
+
+    /// <summary>
+    /// Runs the action on the synchronization context, or right away if we don't have one.
+    /// </summary>
+    private void Dispatch(Action action)
+    {
+        if (_context != null)
+        {
+            _context.Post(action);
+            return;
+        }
+
+        lock (_noContextLock)
+            action();
+    }
+
+    private bool TryGetByPath(string path, out PathTuple<TConfigType> item)
+    {
+        lock (_itemsLock)
+            return ItemsByPath.TryGetValue(path, out item);
     }
 
     private bool IsFileInItemFolder(string filePath)
