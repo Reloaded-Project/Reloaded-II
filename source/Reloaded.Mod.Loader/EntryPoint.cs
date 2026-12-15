@@ -196,7 +196,10 @@ public static class EntryPoint
         var message = $"Unhandled Exception: {exception.Message}\n" +
                       $"Stack Trace: {exception.StackTrace}";
 
+        // Note: Process ends after this. Drain queued lines first (keeps order), then flush.
+        Logger?.Shutdown();
         Logger?.LogWriteLine(message, _loader.Logger.ColorError);
+        _loader?.LogWriter?.Flush();
     }
 
     /* Utility Functions */
@@ -258,7 +261,7 @@ public static class EntryPoint
             using var crashDumpFile = new FileStream(dumpPath, FileMode.OpenOrCreate, FileAccess.ReadWrite);
             var exceptionInfo = new Kernel32.MinidumpExceptionInformation()
             {
-                ThreadId = Kernel32.GetCurrentThread(),
+                ThreadId = Kernel32.GetCurrentThreadId(),
                 ExceptionPointers = (IntPtr)exceptionPointers,
                 ClientPointers = true
             };

@@ -30,8 +30,18 @@ public class Logger : ILogger
     public void Shutdown()
     {
         _cancellationToken.Cancel();
-        while (_loggingThread.IsAlive)
-            Thread.Sleep(1);
+        if (Thread.CurrentThread != _loggingThread)
+        {
+            _loggingThread.Join();
+            return;
+        }
+
+        // Note: Called from a handler (crash or exit), so can't join. Write the rest here.
+        while (_messages.TryTake(out var message))
+        {
+            try { ProcessMessage(in message); }
+            catch (Exception) { /* Handler that crashed may throw again. */ }
+        }
     }
 
     // Interface Implementation
@@ -99,28 +109,29 @@ public class Logger : ILogger
         try
         {
             while (true)
-            {
-                var message = _messages.Take(_cancellationToken.Token);
-
-                switch (message.Type)
-                {
-                    default:
-                    case LogMessageType.WriteLine:
-                        WriteLine(message.Message, message.Color);
-                        break;
-                    case LogMessageType.Write:
-                        Write(message.Message, message.Color);
-                        break;
-                }
-
-                // Exit thread if console is shutting down and we're done here.
-                if (_messages.Count == 0 && _cancellationToken.IsCancellationRequested)
-                    return;
-            }
+                ProcessMessage(_messages.Take(_cancellationToken.Token));
         }
         catch (OperationCanceledException)
         {
             // Process is terminating.
+        }
+
+        // Drain remaining. Take() throws once cancelled, even if items are left.
+        while (_messages.TryTake(out var message))
+            ProcessMessage(in message);
+    }
+
+    private void ProcessMessage(in LogMessage message)
+    {
+        switch (message.Type)
+        {
+            default:
+            case LogMessageType.WriteLine:
+                WriteLine(message.Message, message.Color);
+                break;
+            case LogMessageType.Write:
+                Write(message.Message, message.Color);
+                break;
         }
     }
 }

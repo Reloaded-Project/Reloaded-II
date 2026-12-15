@@ -366,7 +366,7 @@ public static partial class Kernel32
     /// Gets the ID of the currently executing thread.
     /// </summary>
     [DllImport("kernel32.dll")]
-    public static extern uint GetCurrentThread();
+    public static extern uint GetCurrentThreadId();
     
     /// <summary>
     /// Retrieves information about a range of pages in the virtual address space of the calling process.
