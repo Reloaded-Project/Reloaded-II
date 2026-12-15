@@ -20,8 +20,6 @@ public unsafe class ProcessCrashHook
         _handleCrash = handler;
         // Note: Crashes call KernelBase's directly, kernel32's export is only a stub.
         var unhandledAddr = Kernel32.GetProcAddress(Kernel32.GetModuleHandle("kernelbase.dll"), "UnhandledExceptionFilter");
-        if (unhandledAddr == IntPtr.Zero)
-            unhandledAddr = Kernel32.GetProcAddress(Kernel32.GetModuleHandle("kernel32.dll"), "UnhandledExceptionFilter");
 
         if (unhandledAddr != IntPtr.Zero)
             _unhandledExceptionFilterHook = hooks.CreateHook<UnhandledExceptionFilterFuncPtr>(typeof(ProcessCrashHook), nameof(CrashHandlerImpl), (long)unhandledAddr).Activate();

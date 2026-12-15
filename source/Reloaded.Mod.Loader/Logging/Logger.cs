@@ -116,7 +116,7 @@ public class Logger : ILogger
             // Process is terminating.
         }
 
-        // Drain remaining. Take() throws once cancelled, even if items are left.
+        // Drain remaining
         while (_messages.TryTake(out var message))
             ProcessMessage(in message);
     }

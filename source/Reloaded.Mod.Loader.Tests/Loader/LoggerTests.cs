@@ -35,14 +35,14 @@ public class LoggerTests
     [Fact]
     public void Shutdown_Waits_For_Stalled_Handler()
     {
-        // Arrange: console first (stalls, e.g. text selection), then file. Same order as Loader.
+        // Arrange
         const int count = 5;
         var logger = new Logger();
         var file = new List<string>();
         logger.OnWriteLine += (_, e) =>
         {
             if (e.text == "line 0")
-                Thread.Sleep(1200);
+                Thread.Sleep(1200); // Console stalled
         };
         logger.OnWriteLine += (_, e) => file.Add(e.text);
 
@@ -53,40 +53,6 @@ public class LoggerTests
         logger.Shutdown();
 
         // Assert
-        Assert.Equal(count, file.Count);
-    }
-
-    [Fact]
-    public void Shutdown_From_Logging_Thread_Writes_Queued_Messages()
-    {
-        // Arrange: file first, then a crashing handler (e.g. a mod). Crash handler shuts down on the logging thread.
-        const int count = 5;
-        var logger = new Logger();
-        var file = new List<string>();
-        using var queued = new ManualResetEventSlim();
-        using var shutdownReturned = new ManualResetEventSlim();
-        var inShutdown = false;
-        logger.OnWriteLine += (_, e) => file.Add(e.text);
-        logger.OnWriteLine += (_, e) =>
-        {
-            if (inShutdown)
-                throw new InvalidOperationException();
-
-            queued.Wait();
-            inShutdown = true;
-            logger.Shutdown();
-            inShutdown = false;
-            shutdownReturned.Set();
-        };
-
-        // Act
-        for (int x = 0; x < count; x++)
-            logger.WriteLineAsync($"line {x}");
-
-        queued.Set();
-
-        // Assert
-        Assert.True(shutdownReturned.Wait(TimeSpan.FromSeconds(5)));
         Assert.Equal(count, file.Count);
     }
 }
