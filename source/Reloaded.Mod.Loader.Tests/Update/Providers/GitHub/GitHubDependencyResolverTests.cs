@@ -67,6 +67,34 @@ public class GitHubDependencyResolverTests : IDisposable
     }
 
     [Fact]
+    public async Task ResolveAsync_WithMissingRepository_ReturnsMissing()
+    {
+        // Arrange
+        // The resolver ignores API errors so this used to count as found with no versions and loop forever
+        var config = new GitHubReleasesUpdateResolverFactory.GitHubConfig()
+        {
+            RepositoryName = "This.Repository.Does.Not.Exist",
+            UserName = "Sewer56"
+        };
+        var clonedDependency = _testEnvironmoent.TestModConfigBTuple.DeepClone();
+        Singleton<GitHubReleasesUpdateResolverFactory>.Instance.SetConfiguration(clonedDependency, config);
+        var clonedOriginal   = _testEnvironmoent.TestModConfigATuple.DeepClone();
+
+        var gitHub = new GitHubReleasesDependencyMetadataWriter();
+        gitHub.Update(clonedOriginal.Config, new[] { clonedDependency.Config });
+
+        // Act
+        var resolver = new GitHubDependencyResolver();
+        var result = await resolver.ResolveAsync(clonedDependency.Config.ModId, clonedOriginal.Config.PluginData);
+
+        // Assert
+        Assert.Empty(result.FoundDependencies);
+        Assert.Contains(clonedDependency.Config.ModId, result.NotFoundDependencies);
+        Assert.Single(result.Errors);
+        Assert.Equal(nameof(GitHubDependencyResolver), result.Errors[0].Resolver);
+    }
+
+    [Fact]
     public async Task ResolveAsync_WithNoPackage_ReturnsMissing()
     {
         // Arrange

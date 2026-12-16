@@ -245,6 +245,7 @@ public static class Resources
     public static IDictionaryResource<string> DownloadQueueStateFailed { get; set; }
     public static IDictionaryResource<string> DownloadQueueStateCancelled { get; set; }
     public static IDictionaryResource<string> DownloadQueueErrorTimeout { get; set; }
+    public static IDictionaryResource<string> DownloadQueueErrorNoMods { get; set; }
     public static IDictionaryResource<string> DownloadQueueRetry { get; set; }
     public static IDictionaryResource<string> DownloadQueueCancel { get; set; }
     public static IDictionaryResource<string> DownloadQueueDismiss { get; set; }

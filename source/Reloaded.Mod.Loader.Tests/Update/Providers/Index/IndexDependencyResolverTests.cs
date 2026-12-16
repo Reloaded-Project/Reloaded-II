@@ -17,6 +17,18 @@ public class IndexDependencyResolverTests
     }
 
     [Fact]
+    public async Task ResolveAsync_WithDifferentCase_ReturnsPackages()
+    {
+        // Act
+        var resolver = new IndexDependencyResolver();
+        var result = await resolver.ResolveAsync("RELOADED.UNIVERSAL.REDIRECTOR");
+
+        // Assert
+        Assert.NotEmpty(result.FoundDependencies);
+        Assert.Empty(result.NotFoundDependencies);
+    }
+
+    [Fact]
     public async Task ResolveAsync_WithExistingPackage_CanDownloadPackage()
     {
         // Act

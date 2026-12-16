@@ -13,12 +13,13 @@ public class GameBananaDependencyResolverTests : IDisposable
     [Fact]
     public async Task ResolveAsync_WithExistingPackage_ReturnsPackages()
     {
-        // Arrange 
-        var config = new GameBananaUpdateResolverFactory.GameBananaConfig() { ItemId = 6969 };
+        // Arrange
+        var config = new GameBananaUpdateResolverFactory.GameBananaConfig() { ItemId = 333681 };
         var clonedDependency = _testEnvironmoent.TestModConfigBTuple.DeepClone();
+        clonedDependency.Config.ReleaseMetadataFileName = "IntegrationTest.ReleaseMetadata.json";
         Singleton<GameBananaUpdateResolverFactory>.Instance.SetConfiguration(clonedDependency, config);
         var clonedOriginal   = _testEnvironmoent.TestModConfigATuple.DeepClone();
-        
+
         var gameBanana = new GameBananaDependencyMetadataWriter();
         gameBanana.Update(clonedOriginal.Config, new[] { clonedDependency.Config });
 
@@ -29,6 +30,30 @@ public class GameBananaDependencyResolverTests : IDisposable
         // Assert
         Assert.NotEmpty(result.FoundDependencies);
         Assert.Empty(result.NotFoundDependencies);
+    }
+
+    [Fact]
+    public async Task ResolveAsync_WithNoReleaseMetadata_ReturnsMissing()
+    {
+        // Arrange
+        // Page exists but has no Reloaded release. This used to count as found with no versions and loop forever
+        var config = new GameBananaUpdateResolverFactory.GameBananaConfig() { ItemId = 6969 };
+        var clonedDependency = _testEnvironmoent.TestModConfigBTuple.DeepClone();
+        Singleton<GameBananaUpdateResolverFactory>.Instance.SetConfiguration(clonedDependency, config);
+        var clonedOriginal   = _testEnvironmoent.TestModConfigATuple.DeepClone();
+
+        var gameBanana = new GameBananaDependencyMetadataWriter();
+        gameBanana.Update(clonedOriginal.Config, new[] { clonedDependency.Config });
+
+        // Act
+        var resolver = new GameBananaDependencyResolver();
+        var result = await resolver.ResolveAsync(clonedDependency.Config.ModId, clonedOriginal.Config.PluginData);
+
+        // Assert
+        Assert.Empty(result.FoundDependencies);
+        Assert.Contains(clonedDependency.Config.ModId, result.NotFoundDependencies);
+        Assert.Single(result.Errors);
+        Assert.Equal(nameof(GameBananaDependencyResolver), result.Errors[0].Resolver);
     }
 
     [Fact]

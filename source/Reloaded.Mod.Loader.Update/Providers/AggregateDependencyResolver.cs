@@ -25,7 +25,7 @@ public class AggregateDependencyResolver : IDependencyResolver
 
         // Merge results.
         var result = new ModDependencyResolveResult();
-        var packageToVersionMap = new Dictionary<string, IDownloadablePackage>();
+        var packageToVersionMap = new Dictionary<string, IDownloadablePackage>(StringComparer.OrdinalIgnoreCase);
         
         foreach (var task in tasks)
         {

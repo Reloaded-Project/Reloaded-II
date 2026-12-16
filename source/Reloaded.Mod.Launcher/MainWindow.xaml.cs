@@ -82,6 +82,7 @@ public partial class MainWindow : ReloadedWindow
         var modsBefore = new Dictionary<string, PathTuple<ModConfig>>(modConfigService.ItemsById);
 
         // Install mods.
+        List<string>? filesWithoutMods = null;
         foreach (var file in files)
         {
             var extension = Path.GetExtension(file);
@@ -123,10 +124,21 @@ public partial class MainWindow : ReloadedWindow
             await archiveExtractor.ExtractPackageAsync(file, tempFolder.FolderPath, progress, default);
 
             installVM.Text = InstallingModWait.Get();
-            await WebDownloadablePackage.CopyPackagesFromExtractFolderToTargetDir(modsFolder!, tempFolder.FolderPath, default);
+            var installedFolder = await WebDownloadablePackage.CopyPackagesFromExtractFolderToTargetDir(modsFolder!, tempFolder.FolderPath, default);
             installVM.IsComplete = true;
+
+            if (string.IsNullOrEmpty(installedFolder))
+                (filesWithoutMods ??= new List<string>()).Add(Path.GetFileName(file));
         }
-        
+
+        // Notify there's an issue
+        if (filesWithoutMods != null)
+        {
+            Actions.DisplayMessagebox?.Invoke(ErrorError.Get(),
+                $"{DownloadQueueErrorNoMods.Get()}\n\n{string.Join('\n', filesWithoutMods)}",
+                new Actions.DisplayMessageBoxParams() { StartupLocation = Actions.WindowStartupLocation.CenterScreen });
+        }
+
         // Find the new mods
         modConfigService.ForceRefresh();
         var newConfigs = new List<ModConfig>();

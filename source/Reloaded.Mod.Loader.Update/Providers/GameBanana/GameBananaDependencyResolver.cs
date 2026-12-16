@@ -30,7 +30,14 @@ public class GameBananaDependencyResolver : IDependencyResolver
         try
         {
             await resolver.InitializeAsync();
-            
+
+            // InitializeAsync skips missing pages and metadata without throwing so we can end up with no versions
+            // Report it as not found so the Index gets used as a fallback
+            var versions = await resolver.GetPackageVersionsAsync(token);
+            if (versions.Count <= 0)
+                return ModDependencyResolveResult.FromError(packageId, new KeyNotFoundException(
+                    $"No downloadable releases found on GameBanana item {gbConfig.Config.ItemId}. The site may be down."), nameof(GameBananaDependencyResolver));
+
             result.FoundDependencies.Add(new UpdateDownloadablePackage(resolver)
             {
                 Id = packageId

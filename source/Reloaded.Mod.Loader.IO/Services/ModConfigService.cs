@@ -41,7 +41,7 @@ public class ModConfigService : ConfigServiceBase<ModConfig>
         
         // Get list of all mods.
         var allMods = Items.ToArray();
-        var allModIds = new HashSet<string>(allMods.Length);
+        var allModIds = new HashSet<string>(allMods.Length, StringComparer.OrdinalIgnoreCase);
         foreach (var mod in allMods)
             allModIds.Add(mod.Config.ModId);
 
