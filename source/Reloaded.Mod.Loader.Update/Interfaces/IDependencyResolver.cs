@@ -27,7 +27,7 @@ public class ModDependencyResolveResult
     /// <summary>
     /// List of all dependencies that were not found.
     /// </summary>
-    public HashSet<string> NotFoundDependencies { get; } = new HashSet<string>();
+    public HashSet<string> NotFoundDependencies { get; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// List of errors that occurred during dependency resolution.
@@ -42,7 +42,7 @@ public class ModDependencyResolveResult
     public static ModDependencyResolveResult Combine(IEnumerable<ModDependencyResolveResult> results)
     {
         var returnValue = new ModDependencyResolveResult();
-        var idToNewestVersion = new Dictionary<string, IDownloadablePackage>();
+        var idToNewestVersion = new Dictionary<string, IDownloadablePackage>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var result in results)
         {

@@ -14,9 +14,9 @@ public class PluginManager : IDisposable
     private static readonly Type[] DefaultExportedTypes = new Type[0];
     private static readonly Type[] SharedTypes = { typeof(IModLoader), typeof(IMod) };
 
-    private readonly Dictionary<string, ModInstance> _modifications = new();
-    private readonly Dictionary<string, Type[]> _modIdToExports = new();  
-    private readonly Dictionary<string, string> _modIdToFolder  = new(); // Maps Mod ID to folder containing mod.
+    private readonly Dictionary<string, ModInstance> _modifications = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, Type[]> _modIdToExports = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, string> _modIdToFolder  = new(StringComparer.OrdinalIgnoreCase); // Maps Mod ID to folder containing mod.
 
     private LoadContext _sharedContext;
     private readonly Loader _loader;

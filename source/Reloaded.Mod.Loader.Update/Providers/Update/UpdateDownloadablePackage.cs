@@ -85,7 +85,10 @@ public class UpdateDownloadablePackage : IDownloadablePackage
     private async Task GetPackageDetailsAsync()
     {
         var versions      = await PackageResolver.GetPackageVersionsAsync();
-        Version = versions.Last();
+        if (versions.Count <= 0)
+            throw new InvalidOperationException("No downloadable versions found. The server may be down or rate limiting requests, try again later.");
+
+        Version = versions[^1];
         if (PackageResolver is IPackageResolverDownloadSize hasDownloadSize)
             FileSize = await hasDownloadSize.GetDownloadFileSizeAsync(Version, new ReleaseMetadataVerificationInfo() { FolderPath = Path.GetTempPath() });
 

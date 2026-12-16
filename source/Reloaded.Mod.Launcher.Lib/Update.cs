@@ -388,8 +388,8 @@ public static class Update
 
         // Assert whether they changed.
         // We will always have ID as we resolve deps by ID.
-        var thisIds = new HashSet<string>(thisItem.FoundDependencies.Select(x => x.Id)!);
-        var otherIds = new HashSet<string>(lastItem.FoundDependencies.Select(x => x.Id)!);
+        var thisIds = new HashSet<string>(thisItem.FoundDependencies.Select(x => x.Id)!, StringComparer.OrdinalIgnoreCase);
+        var otherIds = new HashSet<string>(lastItem.FoundDependencies.Select(x => x.Id)!, StringComparer.OrdinalIgnoreCase);
         return thisIds.SetEquals(otherIds);
     }
 

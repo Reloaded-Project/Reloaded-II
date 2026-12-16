@@ -761,6 +761,7 @@ For more info, refer to the tutorial. Don't forget to set correct Publish target
     <sys:String x:Key="DownloadQueueStateFailed">Failed</sys:String>
     <sys:String x:Key="DownloadQueueStateCancelled">Cancelled</sys:String>
     <sys:String x:Key="DownloadQueueErrorTimeout">The download timed out. The server may be busy, try again later.</sys:String>
+    <sys:String x:Key="DownloadQueueErrorNoMods">Malformed mod or config.</sys:String>
     <sys:String x:Key="DownloadQueueRetry">Retry</sys:String>
     <sys:String x:Key="DownloadQueueCancel">Cancel</sys:String>
     <sys:String x:Key="DownloadQueueDismiss">Dismiss</sys:String>

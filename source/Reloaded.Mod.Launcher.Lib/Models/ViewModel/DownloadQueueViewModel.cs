@@ -286,6 +286,11 @@ public class DownloadQueueViewModel : ObservableObject
             {
                 item.Finish(DownloadQueueItemState.Cancelled, null);
             }
+            else if (string.IsNullOrEmpty(folder))
+            {
+                // Nothing got installed so fail it or we'd keep downloading it as a missing dependency
+                item.Finish(DownloadQueueItemState.Failed, new InvalidDataException(Resources.DownloadQueueErrorNoMods.Get()));
+            }
             else
             {
                 item.Progress = 100;

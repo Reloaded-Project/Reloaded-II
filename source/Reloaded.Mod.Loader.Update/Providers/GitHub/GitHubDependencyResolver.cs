@@ -33,8 +33,16 @@ public class GitHubDependencyResolver : IDependencyResolver
 
         try
         {
-            await ((IPackageResolver)resolver).InitializeAsync();
-            
+            IPackageResolver packageResolver = resolver;
+            await packageResolver.InitializeAsync();
+
+            // InitializeAsync swallows API errors like rate limits so we can end up with no versions
+            // Report it as not found so the Index gets used as a fallback
+            var versions = await packageResolver.GetPackageVersionsAsync(token);
+            if (versions.Count <= 0)
+                return ModDependencyResolveResult.FromError(packageId, new GitHubResolverException(
+                    $"No downloadable releases found at {gitConfig.Config.UserName}/{gitConfig.Config.RepositoryName}. GitHub may be rate limiting requests."), nameof(GitHubDependencyResolver));
+
             result.FoundDependencies.Add(new UpdateDownloadablePackage(resolver)
             {
                 Id = packageId
