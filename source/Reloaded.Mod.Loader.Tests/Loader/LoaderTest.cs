@@ -9,7 +9,7 @@ public class LoaderTest : IDisposable
     {
         _testEnvironmoent = new TestEnvironmoent();
         _loader   = new Mod.Loader.Loader(true);
-        _loader.LoadForCurrentProcess();
+        _loader.LoadForAppConfig(Mod.Loader.Loader.FindThisApplication(_loader.LoaderConfig, out _));
     }
 
     public void Dispose()

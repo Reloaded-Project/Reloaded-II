@@ -14,7 +14,7 @@ public class LnlServerHost : IDisposable
         _testEnvironment = new TestEnvironmoent();
 
         _loader = new Mod.Loader.Loader(true);
-        _loader.LoadForCurrentProcess();
+        _loader.LoadForAppConfig(Mod.Loader.Loader.FindThisApplication(_loader.LoaderConfig, out _));
 
         _host = LiteNetLibServer.Create(_loader.Logger, _loader.Manager.LoaderApi, new Utils.Server.Configuration.Config());
         _client = new LiteNetLibClient(IPAddress.Loopback, "", _host.Host.Manager.LocalPort);

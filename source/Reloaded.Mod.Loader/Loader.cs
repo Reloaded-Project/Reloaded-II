@@ -21,10 +21,10 @@ public class Loader : IDisposable
     /// <summary>
     /// Initialize the loader.
     /// </summary>
-    public Loader(bool isTesting = false)
+    public Loader(bool isTesting = false, LoaderConfig loaderConfig = null)
     {
         IsTesting = isTesting;
-        LoaderConfig = IConfig<LoaderConfig>.FromPathOrDefault(Paths.LoaderConfigPath);
+        LoaderConfig = loaderConfig ?? IConfig<LoaderConfig>.FromPathOrDefault(Paths.LoaderConfigPath);
         Logger  = new Logger();
         Console = new Console(LoaderConfig.ShowConsole, Logger, Environment.IsWine ? (IConsoleProxy) new SystemConsoleProxy() : new ColorfulConsoleProxy());
 
@@ -95,13 +95,6 @@ public class Loader : IDisposable
     }
 
     /* Methods */
-
-    public void LoadForCurrentProcess()
-    {
-        var application = FindThisApplication();
-        Wrappers.ThrowIfNull(application, Errors.UnableToFindApplication);
-        LoadForAppConfig(application);
-    }
 
     /// <summary>
     /// Loads all mods directly into the process.
@@ -196,11 +189,10 @@ public class Loader : IDisposable
     /// Searches for the application configuration corresponding to the current 
     /// executing application
     /// </summary>
-    private IApplicationConfig FindThisApplication()
+    public static IApplicationConfig FindThisApplication(LoaderConfig loaderConfig, out bool matchedByPath)
     {
-        var configurations = ApplicationConfig.GetAllApplications(LoaderConfig.GetApplicationConfigDirectory());
+        var configurations = ApplicationConfig.GetAllApplications(loaderConfig.GetApplicationConfigDirectory());
         var fullPath       = NormalizePath(Environment.CurrentProcessLocation.Value);
-        Logger.LogWriteLineAsync($"Current Process Location: {fullPath}");
 
         foreach (var configuration in configurations)
         {
@@ -212,12 +204,15 @@ public class Loader : IDisposable
 
             var fullAppLocation = NormalizePath(appLocation);
             if (fullAppLocation.Equals(fullPath, StringComparison.OrdinalIgnoreCase))
+            {
+                matchedByPath = true;
                 return application;
+            }
         }
         
         // In case of GamePass, binary locations can change after App updates (thanks Microsoft!)
         // So as last resort, we'll match against the AppId.
-        Logger.LogWriteLineAsync($"Can't match by App Path, Matching by AppId!", Logger.ColorWarning);
+        matchedByPath = false;
         var expectedAppId = ApplicationConfig.AliasAppId(Path.GetFileName(fullPath)!.ToLower());
         foreach (var configuration in configurations)
         {
