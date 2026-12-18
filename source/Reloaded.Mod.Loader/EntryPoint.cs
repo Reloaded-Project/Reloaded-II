@@ -25,6 +25,9 @@ public static class EntryPoint
     private static ProcessExitHook _exitHook;
     private static ProcessCrashHook _crashHook;
     private static EntryPointParameters _parameters;
+    private static LoaderConfig _loaderConfig;
+    private static IApplicationConfig _application;
+    private static bool _matchedByPath;
 
     private static Logger Logger => _loader?.Logger;
 
@@ -39,6 +42,12 @@ public static class EntryPoint
     /// </summary>
     public static unsafe int Initialize(IntPtr argument, int argSize)
     {
+        // Don't load into processes without an app config. e.g. crashpad started by a game using ASI Loader.
+        _loaderConfig = IConfig<LoaderConfig>.FromPathOrDefault(Paths.LoaderConfigPath);
+        _application  = Loader.FindThisApplication(_loaderConfig, out _matchedByPath);
+        if (_application == null)
+            return 0;
+
         _reloadedMappedFile = new ReloadedMappedFile(_process.Id);
         SetupLoader((EntryPointParameters*)argument);
         _reloadedMappedFile.SetInitialized(true);
@@ -110,7 +119,7 @@ public static class EntryPoint
     // No inlining because we must merge this into current ALC first!!
 
     
-    private static void CreateLoader() => _loader = new Loader();
+    private static void CreateLoader() => _loader = new Loader(loaderConfig: _loaderConfig);
     private static unsafe void InitialiseParameters(EntryPointParameters* parameters)
     {
         if (parameters != (void*)0)
@@ -164,9 +173,12 @@ public static class EntryPoint
             }
         }
 
+        Logger?.LogWriteLineAsync($"Current Process Location: {Environment.CurrentProcessLocation.Value}");
+        if (!_matchedByPath)
+            Logger?.LogWriteLineAsync($"Can't match by App Path, Matching by AppId!", Logger.ColorWarning);
         if (!requiresDelayStart || loadedFromExternalSource)
         {
-            _loader.LoadForCurrentProcess();
+            _loader.LoadForAppConfig(_application);
         }
         else
         {
@@ -178,7 +190,7 @@ public static class EntryPoint
             _delayInjector = new DelayInjector(hooks, () =>
             {
                 Logger?.LogWriteLineAsync($"Loading via Delayed Injection (DRM Workaround)", Logger.ColorInformation);
-                _loader.LoadForCurrentProcess();
+                _loader.LoadForAppConfig(_application);
             }, _loader.Logger);
         }
     }
