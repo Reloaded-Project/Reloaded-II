@@ -1,89 +1,59 @@
 [Read and Discuss in a Browser](https://github.com/Reloaded-Project/Reloaded-II/discussions/473).
-[Previous Changelog](https://github.com/Reloaded-Project/Reloaded-II/releases/tag/1.30.3).
+[Previous Changelog](https://github.com/Reloaded-Project/Reloaded-II/releases/tag/1.31.0).
 
-# 1.31.0: Native Mod Configuration
+# 1.32.0: Downloads Overhaul & Stability Fixes
 
-## Add Native Mod Configuration and Loader API by @Sora-yx & @Sewer56
+## In-Window Downloads by @dreamsyntax [#998](https://github.com/Reloaded-Project/Reloaded-II/pull/998)
 
-Just a temporary stopgap until Reloaded3.
+Currently active downloads now show at a panel at the bottom of the window.
+With cancel/retry per-item. Sidebar button can show/hide the panel.
 
-### Configure Native Mod Settings
+<img width="1250" height="750" alt="image"
+  src="https://github.com/user-attachments/assets/a62ed557-09a0-4ec5-99fe-cf539fc8038d" />
 
-Native mods can now use the launcher's settings dialog without a C# DLL.
-Declare settings in `ConfigSchema.json`, beside `ModConfig.json`:
+One-click links from GameBanana now show the real mod name in some cases where they
+previously failed to resolve to one. [#998](https://github.com/Reloaded-Project/Reloaded-II/pull/998)
 
-```json
-{
-  "Configurations": [
-    {
-      "FileName": "Config.json",
-      "Properties": [
-        { "Name": "Enabled", "Type": "bool", "DefaultValue": true },
-        {
-          "Name": "Volume", "Type": "int", "DefaultValue": 75,
-          "Slider": { "Minimum": 0, "Maximum": 100 }
-        }
-      ]
-    }
-  ]
-}
-```
+## Manage Mods Screen by @dawnbomb [#668](https://github.com/Reloaded-Project/Reloaded-II/pull/668)
 
-Native settings have feature parity with C#.
-They support sliders, enums, file/folder pickers, and opt-in real-time updates.
+Mods and applications now stack on the left, each with a header bar and
+search box.
 
-### Use the Native Loader API
+<img width="992" height="593" alt="image"
+  src="https://github.com/user-attachments/assets/a4a7a04f-7cad-46c8-ad17-4f51f3d80b3c" />
 
-Native mods can now access some parts of the `IModLoader` API through
-`ReloadedStartEx`.
+## Bug Fixes by @dreamsyntax, @Bat0oo
 
-```cpp
-#include "ReloadedModConfig.h"
+Following items were fixed:
 
-static void my_start()
-{
-    auto& config = reloaded::config();
+- Some crashes failing to write log/crashdump. [#925](https://github.com/Reloaded-Project/Reloaded-II/issues/925).
+- Launcher freeze when config file deleted mid-read. [#1001](https://github.com/Reloaded-Project/Reloaded-II/pull/1001)
+- Launcher crash when a mod folder is deleted while mod configs are saved.
+[#1000](https://github.com/Reloaded-Project/Reloaded-II/pull/1000)
+- Dependency downloads looping after a failed lookup [#226](https://github.com/Reloaded-Project/Reloaded-II/issues/226).
+- GitHub mod updates failed when any release tag wasn't valid SemVer.
+[#359](https://github.com/Reloaded-Project/Reloaded-II/issues/359).
+- P5R hanging until crashpad is closed under ASI Loader. The loader now skips
+processes with no app config. [#921](https://github.com/Reloaded-Project/Reloaded-II/issues/921).
+- Clicking an already-exited process crashed the launcher.
+[#959](https://github.com/Reloaded-Project/Reloaded-II/issues/959).
+- Taskbar icon replaced by game icon. [#53](https://github.com/Reloaded-Project/Reloaded-II/issues/53).
 
-    // Schema defaults take precedence over these fallbacks.
-    bool enabled      = config.get_bool("EnableThing", true);
-    long long volume  = config.get_int("Volume", 75);
-    double brightness = config.get_float("Brightness", 1.5);
-    std::wstring file = config.get_wstring("CustomFile", L"");
+## Behaviour Tweaks by @dreamsyntax
 
-    // Query loader stuff.
-    std::wstring modDir = config.mod_directory();
-    std::wstring configDir = config.config_directory();
+- The 32-bit exe on a 64-bit OS now warns the user. [#995](https://github.com/Reloaded-Project/Reloaded-II/pull/995)
+- .NET now only fetches latest 9.x ; does not install 2 runtimes.
+[#989](https://github.com/Reloaded-Project/Reloaded-II/pull/989)
 
-    static const char* quality[] = { "Low", "High" };
-    int qualityIndex = config.get_enum("Quality", quality, 2, 1);
+## New Translations
 
-    // Reload on changes; detach the thread or retain and join it on unload.
-    // config.watch([](reloaded::ModConfig& changedConfig) {
-    //     reloaded::write_line("Configuration changed");
-    // }).detach();
+- Ukrainian (`uk-UA`) by @KostyanChek8. [#976](https://github.com/Reloaded-Project/Reloaded-II/pull/976)
+- Turkish (`tr-TR`) by @Teknolojik-Adam. [#983](https://github.com/Reloaded-Project/Reloaded-II/pull/983)
 
-    // Writes go to the Reloaded log; *_line adds a newline, *_async queues.
-    // Prefer async except for temporary debugging.
-    // reloaded::write_line("Configuration loaded");
-    // reloaded::write_line_async("Configuration loaded");
-    // reloaded::write("Configuration loaded");
-    // reloaded::write_async("Configuration loaded");
-}
+## Maintenance
 
-RELOADED_MOD_CONFIG_IMPL(my_start)
-```
-
-More APIs welcome with future PRs.
-
-Start with `dotnet new reloaded-native`, or copy `ReloadedModConfig.h` from the
-template. See the
-[native mod guide](https://reloaded-project.github.io/Reloaded-II/NativeMods/)
-for more information.
-
-## Add Japanese Translation by @ShibainuK
-
-Adds a Japanese (`ja-JP`) launcher translation, with corrected line breaks for
-executable-read error messages.
+Updated vulnerable NuGet dependencies [#997](https://github.com/Reloaded-Project/Reloaded-II/pull/997), and bumped CI
+and mod template pins [#996](https://github.com/Reloaded-Project/Reloaded-II/pull/996).
 
 ## Complete Changes (Autogenerated)
 
