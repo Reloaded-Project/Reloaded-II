@@ -19,4 +19,13 @@
     <ProjectReference Include="..\..\Reloaded.Mod.Loader.Update\Reloaded.Mod.Loader.Update.csproj" />
   </ItemGroup>
 
+  <!-- NET 11 SDK workaround (NETSDK1236) -->
+  <Target Name="NET11SevenZipWorkaround" AfterTargets="ComputeResolvedFilesToPublishList">
+    <ItemGroup>
+      <ResolvedFileToPublish Condition="'%(Filename)%(Extension)' == '7z.dll' Or '%(Filename)%(Extension)' == '7z64.dll'">
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
+
 </Project>
