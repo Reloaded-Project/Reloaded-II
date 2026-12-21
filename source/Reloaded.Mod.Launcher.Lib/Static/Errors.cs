@@ -64,9 +64,7 @@ public static class Errors
                    $"{Resources.ErrorStacktraceSubtitle.Get()}\n" +
                    $"-------------\n" +
                    $"Exception:\n" +
-                   $"{ex.Message}\n" +
-                   $"Stacktrace:\n" +
-                   $"{ex.StackTrace}";
+                   $"{ex}";
         File.WriteAllText(logPath, text);
         
         ProcessStartInfo logFile = new()
