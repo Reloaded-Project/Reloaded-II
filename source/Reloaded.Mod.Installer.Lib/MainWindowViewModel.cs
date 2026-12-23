@@ -145,25 +145,7 @@ public class MainWindowViewModel : ObservableObject
     private void MakeProtonShortcut(string? userName, string protonTricksSuffix, string shortcutPath, string nativeExecutablePath)
     {
         nativeExecutablePath = nativeExecutablePath.Replace('\\', '/');
-        var desktopFile = 
-"""
-[Desktop Entry]
-Name=Reloaded-II ({SUFFIX})
-Exec=bash -ic 'protontricks-launch --appid {APPID} "{NATIVEPATH}"'
-Type=Application
-StartupNotify=true
-Comment=Reloaded II installation for {SUFFIX}
-Path={RELOADEDFOLDER}
-Icon={RELOADEDFOLDER}/Mods/reloaded.sharedlib.hooks/Preview.png
-StartupWMClass=reloaded-ii.exe
-""";
-        // reloaded.sharedlib.hooks is present in all Reloaded installs after boot, so we can use that... for now.
-        desktopFile = desktopFile.Replace("{USER}", userName);
-        desktopFile = desktopFile.Replace("{APPID}", Environment.GetEnvironmentVariable("STEAM_APPID"));
-        desktopFile = desktopFile.Replace("{SUFFIX}", protonTricksSuffix);
-        desktopFile = desktopFile.Replace("{RELOADEDFOLDER}", Path.GetDirectoryName(nativeExecutablePath)!);
-        desktopFile = desktopFile.Replace("{NATIVEPATH}", nativeExecutablePath);
-        desktopFile = desktopFile.Replace('\\', '/');
+        var desktopFile = ProtonDesktopEntry.Create(Environment.GetEnvironmentVariable("STEAM_APPID"), protonTricksSuffix, nativeExecutablePath);
         shortcutPath = shortcutPath.Replace('\\', '/');
         shortcutPath = shortcutPath.Replace(".lnk", ".desktop");
 
