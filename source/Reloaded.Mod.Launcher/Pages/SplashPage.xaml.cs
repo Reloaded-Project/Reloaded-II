@@ -1,3 +1,4 @@
+using Environment = Reloaded.Mod.Shared.Environment;
 using MessageBox = Reloaded.Mod.Launcher.Pages.Dialogs.MessageBox;
 using Paths = Reloaded.Mod.Loader.IO.Paths;
 using Window = System.Windows.Window;
@@ -66,9 +67,14 @@ public partial class SplashPage : ReloadedIIPage
         {
             IConfig<LoaderConfig>.ToPath(loaderConfig, Paths.LoaderConfigPath);
 
-            var firstLaunchWindow   = new FirstLaunch();
-            firstLaunchWindow.Owner = Window.GetWindow(this);
-            firstLaunchWindow.ShowDialog();
+            // Skip tutorial on linux
+            if (!Environment.IsWine)
+            {
+                var firstLaunchWindow   = new FirstLaunch();
+                firstLaunchWindow.Owner = Window.GetWindow(this);
+                firstLaunchWindow.ShowDialog();
+            }
+
             loaderConfig.FirstLaunch = false;
         }
     }
