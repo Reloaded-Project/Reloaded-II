@@ -233,7 +233,7 @@ public static class DependencyInstaller
             }
         }
 
-        progress.Report(1);
+        progress?.Report(1);
     }
 
     private static void ExecuteAsAdmin(string filePath, IEnumerable<string> arguments)
