@@ -4,6 +4,8 @@ namespace Reloaded.Mod.Installer.DependencyInstaller;
 
 public static class DependencyInstaller
 {
+    private static readonly Version MinimumVCRedistVersion = new Version(14, 52);
+
     /// <summary>
     /// Gets all URLs to missing runtime files.
     /// </summary>
@@ -96,29 +98,45 @@ public static class DependencyInstaller
         }
 
         // Also check for C++ Runtime.
-        if (!RedistributablePackage.IsInstalled(RedistributablePackageVersion.VC2015to2019x64))
+        if (!IsVCRedistInstalled("x64"))
         {
             urlSet.Add(new MissingDependency()
             {
                 FriendlyName = "Visual C++ Redist x64",
-                Url = "https://aka.ms/vs/17/release/vc_redist.x64.exe",
+                Url = "https://aka.ms/vc14/vc_redist.x64.exe",
                 Parameters = dotNetCommandLineParams,
                 Architecture = Architecture.Amd64
             });
         }
 
-        if (!RedistributablePackage.IsInstalled(RedistributablePackageVersion.VC2015to2019x86))
+        if (!IsVCRedistInstalled("x86"))
         {
             urlSet.Add(new MissingDependency()
             {
                 FriendlyName = "Visual C++ Redist x86",
-                Url = "https://aka.ms/vs/17/release/vc_redist.x86.exe",
+                Url = "https://aka.ms/vc14/vc_redist.x86.exe",
                 Parameters = dotNetCommandLineParams,
                 Architecture = Architecture.x86
             });
         }
 
         return urlSet;
+    }
+
+    /// <summary>
+    /// Checks if a recent enough Visual C++ Runtime is installed.
+    /// </summary>
+    /// <param name="architecture">x86 or x64</param>
+    private static bool IsVCRedistInstalled(string architecture)
+    {
+        using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry32);
+        using var key = baseKey.OpenSubKey($@"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\{architecture}");
+        if (key?.GetValue("Installed") is not 1)
+            return false;
+
+        return key.GetValue("Major") is int major
+            && key.GetValue("Minor") is int minor
+            && new Version(major, minor) >= MinimumVCRedistVersion;
     }
 
     /// <summary>
