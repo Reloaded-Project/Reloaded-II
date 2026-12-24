@@ -82,9 +82,6 @@ bool preload_setup_info()
 			if (Utilities::file_exists(dllDirectory + L"\\" + PORTABLE_MODE_FILE))
 				reboot_via_launcher();
 
-			/* Add current directory to list of DLL paths. */
-			SetDllDirectoryW(dllDirectory.c_str());
-
 			/* Find Reloaded */
 			LoaderConfig config = LoaderConfig();
 
