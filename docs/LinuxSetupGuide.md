@@ -108,7 +108,7 @@ Download and extract `Release.zip` form Reloaded's Latest Release:
 - [Reloaded-II Release](https://github.com/Reloaded-Project/Reloaded-II/releases/latest)
 
 Download and install the following in Wine:  
-- Visual C++ 2015+ Runtime [x86](https://aka.ms/vs/17/release/vc_redist.x86.exe) AND [x64](https://aka.ms/vs/17/release/vc_redist.x64.exe).  
+- Visual C++ 2015+ Runtime [x86](https://aka.ms/vc14/vc_redist.x86.exe) AND [x64](https://aka.ms/vc14/vc_redist.x64.exe).
 - .NET 5 Desktop Runtime [x86](https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-desktop-5.0.17-windows-x86-installer) AND [x64](https://dotnet.microsoft.com/en-us/download/dotnet/thank-you/runtime-desktop-5.0.17-windows-x64-installer).  
 
 You can now start Reloaded with `Reloaded-II.exe`.  

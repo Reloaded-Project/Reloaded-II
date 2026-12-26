@@ -17,7 +17,6 @@ global using NuGet.Packaging;
 global using NuGet.Packaging.Core;
 global using NuGet.Protocol.Core.Types;
 global using NuGet.Versioning;
-global using RedistributableChecker;
 global using Reloaded.Mod.Interfaces.Utilities;
 global using Reloaded.Mod.Loader.IO;
 global using Reloaded.Mod.Loader.IO.Config;

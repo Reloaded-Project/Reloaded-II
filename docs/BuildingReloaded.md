@@ -1,7 +1,7 @@
 # Prerequisites
 
 - .NET 6.0 SDK (or newer).
-- Visual Studio 2019+
+- Visual Studio 2026+
 	- "Desktop development with C++" workload (Windows 10 SDK)
 	
 # Obtaining Reloaded
@@ -24,7 +24,7 @@ git submodule update --init --recursive
 
 To distribute Reloaded, build it using the publish script `Publish.ps1`.
 
-1. Search for and open `Developer Command Prompt for VS 2019`.
+1. Search for and open `Developer Command Prompt for VS`.
 2. Change current directory to the `Source` directory.
 3. Open Powershell by typing in `powershell`.
 4. Execute `.\Publish.ps1`.

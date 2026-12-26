@@ -9,7 +9,7 @@
   <ItemGroup>
     <PackageReference Include="DotNet.ReproducibleBuilds" Version="1.2.39" PrivateAssets="All" />
     <PackageReference Include="NetCoreInstallChecker" Version="3.0.4" />
-    <PackageReference Include="RedistributableChecker" Version="0.2.3" />
+    <PackageReference Include="Microsoft.Win32.Registry" Version="4.7.0" />
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
 
