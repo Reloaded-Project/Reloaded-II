@@ -771,4 +771,8 @@ For more info, refer to the tutorial. Don't forget to set correct Publish target
     <sys:String x:Key="DownloadQueueClose">Close</sys:String>
     <sys:String x:Key="DownloadQueueLaunchBlocked">Wait for downloads to finish before launching.</sys:String>
 
+    <!-- Update 1.32.1: Runtime Install Failure on Self Update -->
+    <sys:String x:Key="RuntimeUpdateFailedTitle">Runtime Install Failed</sys:String>
+    <sys:String x:Key="RuntimeUpdateFailedDescription">Update cancelled. A .NET runtime could not be installed.&#x0a;Install manually and try again:{0}</sys:String>
+
 </ResourceDictionary>

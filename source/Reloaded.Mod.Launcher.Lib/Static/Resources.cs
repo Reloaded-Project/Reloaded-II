@@ -254,4 +254,8 @@ public static class Resources
     public static IDictionaryResource<string> DownloadQueueEmpty { get; set; }
     public static IDictionaryResource<string> DownloadQueueClose { get; set; }
     public static IDictionaryResource<string> DownloadQueueLaunchBlocked { get; set; }
+
+    // Update 1.32.1: Runtime Install Failure on Self Update
+    public static IDictionaryResource<string> RuntimeUpdateFailedTitle { get; set; }
+    public static IDictionaryResource<string> RuntimeUpdateFailedDescription { get; set; }
 }
