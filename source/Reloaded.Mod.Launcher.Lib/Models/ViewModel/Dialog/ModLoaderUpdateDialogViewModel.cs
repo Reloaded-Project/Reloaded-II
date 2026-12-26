@@ -48,6 +48,7 @@ public class ModLoaderUpdateDialogViewModel : ObservableObject
     {
         _manager = manager;
         _targetVersion = targetVersion;
+        _manager.OnApplySelfUpdate += OnApplySelfUpdate;
 
         CurrentVersion = Version.GetReleaseVersion()!.ToNormalizedString();
         NewVersion = _targetVersion.ToString();
@@ -87,9 +88,18 @@ public class ModLoaderUpdateDialogViewModel : ObservableObject
         }
         else
         {
-            _manager.OnApplySelfUpdate += OnApplySelfUpdate;
             await _manager.PrepareUpdateAsync(_targetVersion, new Progress<double>(d => { Progress = d * 100; }));
-            await _manager.StartUpdateAsync(_targetVersion, new OutOfProcessOptions() { Restart = true }, new UpdateOptions() { CleanupAfterUpdate = true });
+            try
+            {
+                await _manager.StartUpdateAsync(_targetVersion, new OutOfProcessOptions() { Restart = true }, new UpdateOptions() { CleanupAfterUpdate = true });
+            }
+            catch (RuntimeInstallFailedException e)
+            {
+                Actions.DisplayMessagebox.Invoke(Resources.RuntimeUpdateFailedTitle.Get(), string.Format(Resources.RuntimeUpdateFailedDescription.Get(), e.Message), new Actions.DisplayMessageBoxParams { StartupLocation = Actions.WindowStartupLocation.CenterScreen });
+                CanStartUpdate = true;
+                return;
+            }
+
             Environment.Exit(0);
         }
     }
@@ -108,8 +118,21 @@ public class ModLoaderUpdateDialogViewModel : ObservableObject
             // Display runtime invoke info.
             Actions.DisplayMessagebox.Invoke(Resources.RuntimeUpdateRequiredTitle.Get(), Resources.RuntimeUpdateRequiredDescription.Get(), new Actions.DisplayMessageBoxParams { StartupLocation = Actions.WindowStartupLocation.CenterScreen });
 
-            Task.Run(() => DependencyInstaller.DownloadAndInstallRuntimesAsync(updates, tempFolder.FolderPath, null, null)).Wait();
+            try { Task.Run(() => DependencyInstaller.DownloadAndInstallRuntimesAsync(updates, tempFolder.FolderPath, null, null)).Wait(); }
+            catch (Exception) { /* ignored */ }
         });
+
+        // check if runtimes failed
+        var stillMissing = Task.Run(() => DependencyInstaller.GetMissingDependencies(newUpdateDir)).GetAwaiter().GetResult();
+        var missingRuntimes = "";
+        foreach (var dependency in stillMissing)
+        {
+            if (dependency.NetFrameworkName != null)
+                missingRuntimes += $"\n{dependency.FriendlyName}";
+        }
+
+        if (missingRuntimes.Length > 0)
+            throw new RuntimeInstallFailedException(missingRuntimes);
     }
 
     /// <summary>
@@ -120,4 +143,9 @@ public class ModLoaderUpdateDialogViewModel : ObservableObject
         var url = string.IsNullOrEmpty(ReleaseUrl) ? "https://github.com/Reloaded-Project/Reloaded-II/releases" : ReleaseUrl;
         ProcessExtensions.OpenFileWithDefaultProgram(url);
     }
+
+    /// <summary>
+    /// Thrown when a runtime required by the new launcher could not be installed.
+    /// </summary>
+    private sealed class RuntimeInstallFailedException(string missingRuntimes) : Exception(missingRuntimes);
 }
