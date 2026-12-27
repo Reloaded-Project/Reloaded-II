@@ -23,6 +23,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- Settings Popup -->
@@ -196,7 +197,7 @@
 
         <!-- List -->
         <ListView Focusable="False"
-                  Grid.Row="1"
+                  Grid.Row="1" Grid.RowSpan="2"
                   HorizontalAlignment="Stretch"
                   ItemsSource="{Binding Source={StaticResource FilteredPackages}}"
                   SelectedItem="{Binding SelectedResult, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
@@ -309,6 +310,10 @@
                 </Style>
             </ListView.ItemContainerStyle>
         </ListView>
+
+        <Border Grid.Row="2" Style="{x:Null}"
+                DataContext="{Binding DownloadsPanel, RelativeSource={RelativeSource FindAncestor, AncestorType={x:Type Page}}}"
+                Height="{Binding ActualHeight}" Visibility="{Binding Visibility}"/>
 
         <!-- Current Item Overlay -->
         <controls:PageHost Grid.Row="0" Grid.RowSpan="2" x:Name="CurrentModPageHost" Panel.ZIndex="9999" />

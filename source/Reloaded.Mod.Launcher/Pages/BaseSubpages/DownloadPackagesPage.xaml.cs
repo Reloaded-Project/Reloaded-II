@@ -11,6 +11,8 @@ public partial class DownloadPackagesPage : ReloadedIIPage, IDisposable
 {
     public DownloadPackagesViewModel ViewModel { get; set; }
 
+    public FrameworkElement DownloadsPanel => Lib.IoC.GetConstant<BasePage>().DownloadsPanel;
+
     private ImageCacheService _cacheService;
     private bool _disposed;
     private CollectionViewSource _packageViewSource;
