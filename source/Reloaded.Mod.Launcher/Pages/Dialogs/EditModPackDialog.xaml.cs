@@ -12,6 +12,13 @@ public partial class EditModPackDialog : ReloadedWindow
     {
         InitializeComponent();
         ViewModel = viewModel;
+        this.Closing += OnClosing;
+    }
+
+    private void OnClosing(object? sender, CancelEventArgs e)
+    {
+        if (PageHost.CurrentPage is IDisposable disposable)
+            disposable.Dispose();
     }
 
     private void OnClickMainPackageDetails(object sender, MouseButtonEventArgs e)
