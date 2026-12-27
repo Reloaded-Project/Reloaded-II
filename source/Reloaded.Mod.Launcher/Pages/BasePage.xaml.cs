@@ -10,6 +10,8 @@ public partial class BasePage : ReloadedIIPage, IDisposable
 {
     public MainPageViewModel ViewModel { get; set; }
 
+    public FrameworkElement DownloadsPanel => DownloadQueuePanel;
+
     private CollectionViewSource _appsViewSource;
     private Window? _owner;
 

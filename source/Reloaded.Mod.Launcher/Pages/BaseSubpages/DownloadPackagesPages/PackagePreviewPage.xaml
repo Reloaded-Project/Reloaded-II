@@ -152,39 +152,37 @@
         <Grid Grid.Column="2">
 
             <Grid.RowDefinitions>
-                <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <!-- Image and Caption -->
-            <StackPanel Grid.Row="0" Orientation="Vertical">
+            <!-- Image, Caption, Changelog -->
+            <DockPanel Grid.Row="0">
 
                 <!-- Images -->
                 <!-- Using the viewbox to add stretch support to carousel. -->
-                <Viewbox>
+                <Viewbox DockPanel.Dock="Top">
                     <hc:Carousel Style="{DynamicResource ReloadedCarousel}" Width="640" Height="360" Loaded="OnCarouselLoaded" IsCenter="True" ExtendWidth="0" x:Name="PreviewCarousel" Focusable="False" />
                 </Viewbox>
 
                 <!-- Caption -->
-                <TextBlock Text="{Binding SelectedImage.Caption}" 
+                <TextBlock DockPanel.Dock="Top" Text="{Binding SelectedImage.Caption}" 
                            Visibility="{Binding SelectedImage.Caption, Converter={x:Static converters:NotNullToVisibleConverter.Instance}}"
                            HorizontalAlignment="Center" 
                            Style="{DynamicResource DefaultTextBlock}" />
 
-            </StackPanel>
+                <!-- Changelog -->
+                <wpf:MarkdownViewer Focusable="False" 
+                                    Markdown="{Binding Package.Changelog, FallbackValue='No Changelog'}" Style="{DynamicResource MarkdownViewerTextOnly}" >
+                    <wpf:MarkdownViewer.CommandBindings>
+                        <CommandBinding Command="{x:Static wpf:Commands.Hyperlink}" Executed="OpenHyperlink" />
+                    </wpf:MarkdownViewer.CommandBindings>
+                </wpf:MarkdownViewer>
 
-            <!-- Changelog -->
-            <wpf:MarkdownViewer Focusable="False" 
-                                Grid.Row="1"
-                                Markdown="{Binding Package.Changelog, FallbackValue='No Changelog'}" Style="{DynamicResource MarkdownViewerTextOnly}" >
-                <wpf:MarkdownViewer.CommandBindings>
-                    <CommandBinding Command="{x:Static wpf:Commands.Hyperlink}" Executed="OpenHyperlink" />
-                </wpf:MarkdownViewer.CommandBindings>
-            </wpf:MarkdownViewer>
+            </DockPanel>
 
             <!-- Control Buttons -->
-            <StackPanel Orientation="Vertical" Grid.Row="2">
+            <StackPanel Orientation="Vertical" Grid.Row="1">
 
                 <!-- Navigation -->
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right"
