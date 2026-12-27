@@ -72,7 +72,7 @@ bool preload_setup_info()
 {
 	try
 	{
-		if (!is_reloaded_already_loaded() || !is_reloaded_bootstrapper_already_loaded())
+		if (!is_reloaded_already_loaded() && !is_reloaded_bootstrapper_already_loaded())
 		{
 			/* Set bootstrapper loaded flag. */
 			set_reloaded_bootstrapper_already_loaded();
