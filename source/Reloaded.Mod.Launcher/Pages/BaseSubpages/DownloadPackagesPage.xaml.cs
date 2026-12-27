@@ -43,6 +43,7 @@ public partial class DownloadPackagesPage : ReloadedIIPage, IDisposable
 
         _disposed = true;
         ControllerSupport.UnsubscribeCustomInputs(ProcessEvents);
+        (CurrentModPageHost.CurrentPage as IDisposable)?.Dispose();
         ViewModel.Dispose();
     }
     
