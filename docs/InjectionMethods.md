@@ -71,7 +71,7 @@ Please see `Edit Application -> Advanced Tools & Options -> Deploy ASI Loader` i
 
 #### Special K
 
-Special K does not wait for its plugins to load, so mods may load too late to work.
+Special K does not wait for its plugins to load, so mods may load too late to work. Reloaded shows a warning when this happens.
 
 Use [Ultimate ASI Loader](#ultimate-asi-loader) to load Reloaded instead, and do not add the bootstrapper as a Special K plugin. Both can be used in the same game.
 

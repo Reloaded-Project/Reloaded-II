@@ -29,6 +29,9 @@ public static class EntryPoint
     private static IApplicationConfig _application;
     private static bool _matchedByPath;
 
+    private const string NotWaitingForModsMessage = "Reloaded was loaded by a program that doesn't wait for mods to load (e.g. Special K). Mods may not work.\n" +
+                                                    "Please launch the game from Reloaded, or use ASI Loader instead.";
+
     private static Logger Logger => _loader?.Logger;
 
     /* For ReadyToRun Feature */
@@ -101,6 +104,7 @@ public static class EntryPoint
 
         var setupHooksTask = Task.Run(() => ExecuteTimed("Setting Up Hooks (Async)", () => SetupHooks(hooks)));
         InitialiseParameters(parameters);
+        bool mayLoadLate = false;
         if (_parameters.SupportsDllPath && _parameters.DllPath != null)
         {
             var reloadedPath = Marshal.PtrToStringUni((nint)_parameters.DllPath);
@@ -111,8 +115,12 @@ public static class EntryPoint
 
                 // Not loaded via a blocking entry point like InitializeASI
                 if ((_parameters.Flags & EntryPointFlags.LoadedExternally) == 0)
-                    Logger!.LogWriteLineAsync("Reloaded was loaded by a program that doesn't wait for mods to load (e.g. Special K). Mods may not work.\n" +
-                                              "Please launch the game from Reloaded, or use ASI Loader instead.", Logger.ColorWarning);
+                {
+                    Logger!.LogWriteLineAsync(NotWaitingForModsMessage, Logger.ColorWarning);
+
+                    // Portable mode reboots the game anyway
+                    mayLoadLate = !File.Exists(Path.Combine(Path.GetDirectoryName(reloadedPath)!, "ReloadedPortable.txt"));
+                }
             }
         }
             
@@ -121,6 +129,21 @@ public static class EntryPoint
         setupHooksTask.Wait();
         Logger!.LogWriteLineAsync($"Total Loader Initialization Time: {_stopWatch.ElapsedMilliseconds}ms");
         _stopWatch.Reset();
+
+        // Game didn't wait for us if it already has a window
+        if (mayLoadLate)
+        {
+            var window = User32.GetVisibleWindow();
+            if (window != 0)
+                ShowLoadedLateWarning(window);
+        }
+    }
+
+    private static void ShowLoadedLateWarning(nint window)
+    {
+        // Fullscreen games cover the message unless they own it
+        const uint iconWarning = 0x30;
+        new Thread(() => User32.MessageBox((int)window, NotWaitingForModsMessage, "Mods Loaded Too Late", iconWarning)) { IsBackground = true }.Start();
     }
 
     // No inlining because we must merge this into current ALC first!!
