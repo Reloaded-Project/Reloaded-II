@@ -135,7 +135,10 @@ public static class EntryPoint
         {
             var window = User32.GetVisibleWindow();
             if (window != 0)
+            {
+                Logger!.LogWriteLineAsync("===MODS LOADED TOO LATE AND MAY NOT WORK, GAME DIDN'T WAIT FOR RELOADED (E.G. LOADED VIA SPECIAL K)===", Logger.ColorError);
                 ShowLoadedLateWarning(window);
+            }
         }
     }
 
