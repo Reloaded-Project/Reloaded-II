@@ -69,6 +69,14 @@ You can install Ultimate ASI Loader to a game from within Reloaded.</br>
 Please see `Edit Application -> Advanced Tools & Options -> Deploy ASI Loader` inside the launcher.
 ---
 
+#### Special K
+
+Special K does not wait for its plugins to load, so mods may load too late to work.
+
+Use [Ultimate ASI Loader](#ultimate-asi-loader) to load Reloaded instead, and do not add the bootstrapper as a Special K plugin. Both can be used in the same game.
+
+If you must load Reloaded from Special K, make an empty `ReloadedPortable.txt` next to the bootstrapper. See [Synchronous Loading](#synchronous-loading).
+
 #### SADX, SA2, Sonic R, Mania, SKC Mod Loader
 
 ![Bootstrapper](./Images/DllLoaderExample.png)

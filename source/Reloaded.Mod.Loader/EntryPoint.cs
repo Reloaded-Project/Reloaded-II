@@ -106,7 +106,14 @@ public static class EntryPoint
             var reloadedPath = Marshal.PtrToStringUni((nint)_parameters.DllPath);
             Logger!.LogWriteLineAsync($"Loaded via: {reloadedPath}", Logger.ColorInformation);
             if (reloadedPath!.EndsWith(".asi"))
+            {
                 Logger!.LogWriteLineAsync($"Remove the above `.asi` file to uninstall. (Should be in your app/game folder)", Logger.ColorInformation);
+
+                // Not loaded via a blocking entry point like InitializeASI
+                if ((_parameters.Flags & EntryPointFlags.LoadedExternally) == 0)
+                    Logger!.LogWriteLineAsync("Reloaded was loaded by a program that doesn't wait for mods to load (e.g. Special K). Mods may not work.\n" +
+                                              "Please launch the game from Reloaded, or use ASI Loader instead.", Logger.ColorWarning);
+            }
         }
             
         ExecuteTimed("Loading Mods (Total)", () => LoadMods(hooks));
