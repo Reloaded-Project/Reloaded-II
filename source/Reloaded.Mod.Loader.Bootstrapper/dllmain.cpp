@@ -20,6 +20,7 @@ using json = nlohmann::json;
 
 // Constants
 static string_t PORTABLE_MODE_FILE	= L"ReloadedPortable.txt";
+const string_t REBOOTED_VARIABLE	= L"RELOADED_REBOOTED";
 const string_t PARAMETER_LAUNCH		= L"--launch";
 const string_t PARAMETER_ARGUMENTS	= L"--arguments";
 const string_t PARAMETER_KILL		= L"--kill";
@@ -72,18 +73,17 @@ bool preload_setup_info()
 {
 	try
 	{
-		if (!is_reloaded_already_loaded() || !is_reloaded_bootstrapper_already_loaded())
+		if (!is_reloaded_already_loaded() && !is_reloaded_bootstrapper_already_loaded())
 		{
 			/* Set bootstrapper loaded flag. */
 			set_reloaded_bootstrapper_already_loaded();
 
 			/* Reboot via launcher if in portable mode. */
 			auto dllDirectory = Utilities::get_current_directory(thisProcessModule);
-			if (Utilities::file_exists(dllDirectory + L"\\" + PORTABLE_MODE_FILE))
+			auto isRebooted = GetEnvironmentVariableW(REBOOTED_VARIABLE.c_str(), nullptr, 0) != 0;
+			SetEnvironmentVariableW(REBOOTED_VARIABLE.c_str(), nullptr);
+			if (!isRebooted && Utilities::file_exists(dllDirectory + L"\\" + PORTABLE_MODE_FILE))
 				reboot_via_launcher();
-
-			/* Add current directory to list of DLL paths. */
-			SetDllDirectoryW(dllDirectory.c_str());
 
 			/* Find Reloaded */
 			LoaderConfig config = LoaderConfig();
@@ -137,6 +137,9 @@ void reboot_via_launcher()
 	commandLine += PARAMETER_LAUNCH + L" \"" + launchPath + L"\" "; // Launch path
 	commandLine += PARAMETER_ARGUMENTS + L" \"" + arguments + L"\" "; // Arguments
 	commandLine += PARAMETER_KILL + L" \"" + std::to_wstring(GetCurrentProcessId()) + L"\" "; // Kill this process.
+
+	// The game inherits this so we don't reboot twice
+	SetEnvironmentVariableW(REBOOTED_VARIABLE.c_str(), L"1");
 
 	// Launch launcher.
 	STARTUPINFOW si;
