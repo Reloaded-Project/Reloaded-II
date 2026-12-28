@@ -216,8 +216,12 @@ public class Loader : IDisposable
         var expectedAppId = ApplicationConfig.AliasAppId(Path.GetFileName(fullPath)!.ToLower());
         foreach (var configuration in configurations)
         {
-            if (configuration.Config.AppId.Equals(expectedAppId, StringComparison.OrdinalIgnoreCase))
-                return configuration.Config;
+            if (!configuration.Config.AppId.Equals(expectedAppId, StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            // Set to running EXE (Proton can mix S: and Z:)
+            configuration.Config.AppLocation = Environment.CurrentProcessLocation.Value;
+            return configuration.Config;
         }
         
         return null;
