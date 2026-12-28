@@ -70,12 +70,16 @@ public class AsiLoaderDeployer
     {
         asiLoaderPath = null;
         DeployBootstrapper(out bool alreadyHasAsiPlugins, out bootstrapperPath);
-        if (alreadyHasAsiPlugins) 
-            return;
 
         var appLocation = ApplicationConfig.GetAbsoluteAppLocation(Application);
         using var peParser = new BasicPeParser(appLocation);
         var appDirectory = Path.GetDirectoryName(appLocation);
+        if (alreadyHasAsiPlugins)
+        {
+            asiLoaderPath = UpdateExistingAsiLoader(appDirectory!, !peParser.Is32BitHeader);
+            return;
+        }
+
         var dllName      = GetFirstSupportedDllFile(peParser);
         asiLoaderPath    = Path.Combine(appDirectory!, dllName!);
         ExtractAsiLoader(asiLoaderPath, !peParser.Is32BitHeader);
@@ -184,6 +188,33 @@ public class AsiLoaderDeployer
     }
 
     /// <summary>
+    /// Updates older ASI loaders
+    /// </summary>
+    /// <returns>Path if updated or null if not</returns>
+    private string? UpdateExistingAsiLoader(string appDirectory, bool is64bit)
+    {
+        foreach (var dllName in is64bit ? AsiLoaderSupportedDll64 : AsiLoaderSupportedDll32)
+        {
+            var path = Path.Combine(appDirectory, dllName);
+            if (!File.Exists(path))
+                continue;
+
+            var info = FileVersionInfo.GetVersionInfo(path);
+            if (info.FileDescription != AsiLoaderDescription)
+                continue;
+
+            var version = new System.Version(info.FileMajorPart, info.FileMinorPart, info.FileBuildPart);
+            if (version >= AsiLoaderVersion)
+                return null;
+
+            ExtractAsiLoader(path, is64bit);
+            return path;
+        }
+
+        return null;
+    }
+
+    /// <summary>
     /// Extracts the ASI loader to a given path.
     /// </summary>
     /// <param name="filePath">Absolute file path to extract loader to.</param>
@@ -193,13 +224,15 @@ public class AsiLoaderDeployer
         var libraryDirectory = Path.GetDirectoryName(Assembly.GetEntryAssembly()!.Location);
         var compressedLoaderPath = $"{libraryDirectory}/Loader/Asi/UltimateAsiLoader.7z";
             
-        var archive = new SevenZipExtractor(compressedLoaderPath);
+        using var archive = new SevenZipExtractor(compressedLoaderPath);
         using var writeStream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.Write);
         archive.ExtractFile(is64bit ? "ASILoader64.dll" : "ASILoader32.dll", writeStream);
     }
 
     #region Constants
     private static string PluginExtension = ".asi";
+    private static string AsiLoaderDescription = "Ultimate ASI Loader";
+    private static readonly System.Version AsiLoaderVersion = new(10, 1, 4);
 
     private static readonly string[] AsiLoaderSupportedDll32 = 
     {
