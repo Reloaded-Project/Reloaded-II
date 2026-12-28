@@ -219,7 +219,8 @@ public class Loader : IDisposable
             if (!configuration.Config.AppId.Equals(expectedAppId, StringComparison.OrdinalIgnoreCase))
                 continue;
 
-            // Set to running EXE (Proton can mix S: and Z:)
+            // Proton 11+ maps programs in Steam library to S:
+            // Reloaded-II currently installs to Desktop, so it builds configs and launches games with Z:\ pathing, but game launches (e.g. ASI loader) from Steam would path with S:
             configuration.Config.AppLocation = Environment.CurrentProcessLocation.Value;
             return configuration.Config;
         }
