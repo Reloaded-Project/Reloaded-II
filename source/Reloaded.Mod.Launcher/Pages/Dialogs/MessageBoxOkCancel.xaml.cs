@@ -7,6 +7,11 @@ namespace Reloaded.Mod.Launcher.Pages.Dialogs;
 /// </summary>
 public partial class MessageBoxOkCancel : ReloadedWindow
 {
+    /// <summary>
+    /// The button pressed, null if the window was closed.
+    /// </summary>
+    public bool? Result { get; private set; }
+
     public MessageBoxOkCancel(string title, string message)
     {
         InitializeComponent();
@@ -20,13 +25,13 @@ public partial class MessageBoxOkCancel : ReloadedWindow
     
     private void Cancel_Click(object sender, RoutedEventArgs e)
     {
-        DialogResult = false;
+        DialogResult = Result = false;
         this.Close();
     }
 
     private void OK_Click(object sender, RoutedEventArgs e)
     {
-        DialogResult = true;
+        DialogResult = Result = true;
         this.Close();
     }
 }

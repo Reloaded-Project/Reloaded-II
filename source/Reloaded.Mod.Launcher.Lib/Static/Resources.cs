@@ -69,6 +69,7 @@ public static class Resources
     public static IDictionaryResource<string> SaveModSetDialogTitle { get; set; }
     
     // Update Loader Dialog
+    public static IDictionaryResource<string> UpdateLoaderTitle { get; set; }
     public static IDictionaryResource<string> UpdateLoaderChangelogUnavailable { get; set; }
 
     public static IDictionaryResource<string> UpdateLoaderRunningTitle { get; set; }
@@ -258,4 +259,9 @@ public static class Resources
     // Update 1.32.1: Runtime Install Failure on Self Update
     public static IDictionaryResource<string> RuntimeUpdateFailedTitle { get; set; }
     public static IDictionaryResource<string> RuntimeUpdateFailedDescription { get; set; }
+
+    // Update 1.32.1: Ignore Update & Migration to 2.X
+    public static IDictionaryResource<string> UpdateLoaderIgnore { get; set; }
+    public static IDictionaryResource<string> UpdateLoaderMigrateMessage { get; set; }
+    public static IDictionaryResource<string> MessageBoxButtonOK { get; set; }
 }

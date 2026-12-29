@@ -17,6 +17,7 @@ public static class Constants
     public const string GitRepositoryAccount = "Reloaded-Project";
     public const string GitRepositoryName = "Reloaded-II";
     public const string GitRepositoryReleaseName = "Release.zip";
+    public const string GitRepositoryReleasesUrl = $"https://github.com/{GitRepositoryAccount}/{GitRepositoryName}/releases";
 
     public const string ReloadedProtocol = "R2";
     public const string ReloadedPackProtocol = "R2Pack";

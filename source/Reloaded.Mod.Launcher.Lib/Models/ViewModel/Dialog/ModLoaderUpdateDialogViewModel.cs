@@ -85,6 +85,8 @@ public class ModLoaderUpdateDialogViewModel : ObservableObject
                     StartupLocation = Actions.WindowStartupLocation.CenterScreen
                 });
             });
+
+            CanStartUpdate = true;
         }
         else
         {
@@ -140,7 +142,7 @@ public class ModLoaderUpdateDialogViewModel : ObservableObject
     /// </summary>
     public void ViewChangelog()
     {
-        var url = string.IsNullOrEmpty(ReleaseUrl) ? "https://github.com/Reloaded-Project/Reloaded-II/releases" : ReleaseUrl;
+        var url = string.IsNullOrEmpty(ReleaseUrl) ? Constants.GitRepositoryReleasesUrl : ReleaseUrl;
         ProcessExtensions.OpenFileWithDefaultProgram(url);
     }
 
