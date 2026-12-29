@@ -105,34 +105,35 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
         {
             var itemTuples = _getAllConfigs();
 
-            // Set new collection of mods by path.
-            lock (_itemsLock)
-            {
-                ItemsByPath.Clear();
-                ItemsByFolder.Clear();
-                foreach (var item in itemTuples)
-                {
-                    ItemsByPath[item.Path] = item;
-                    ItemsByFolder[Path.GetDirectoryName(item.Path)] = item;
-                }
-            }
-
             if (executeImmediately)
             {
                 lock (_noContextLock)
-                    Collections.ModifyObservableCollection(Items, itemTuples);
+                    SetItems(itemTuples);
             }
             else
             {
-                _context.Send((x) =>
-                {
-                    Collections.ModifyObservableCollection(Items, itemTuples);
-                }, null);
+                _context.Send((x) => SetItems(itemTuples), null);
             }
         }
         catch (Exception)
         {
             // ignored
+        }
+    }
+
+    private void SetItems(List<PathTuple<TConfigType>> itemTuples)
+    {
+        Collections.ModifyObservableCollection(Items, itemTuples);
+
+        lock (_itemsLock)
+        {
+            ItemsByPath.Clear();
+            ItemsByFolder.Clear();
+            foreach (var item in Items)
+            {
+                ItemsByPath[item.Path] = item;
+                ItemsByFolder[Path.GetDirectoryName(item.Path)] = item;
+            }
         }
     }
 
