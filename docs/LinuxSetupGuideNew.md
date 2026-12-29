@@ -57,6 +57,7 @@ You can then start the game via the shortcut on your desktop, or from the start 
 
 - For most Steam installs this will be `Z:\home\<your_username>\.local\share\Steam\steamapps\common\<gamefolder>`.
 - For ***Steam Deck*** users with game installed in SDCard this may be `E:\steamapps\common\<gamefolder>`.
+- Proton/Wine may also have an `S:` drive mapped to your Steam library, e.g. `S:\steamapps\common\<gamefolder>`.
 
 ![AddGameInReloaded](./Images/AddGameInReloaded-OnWine.png)
 
