@@ -66,13 +66,10 @@ public class SteamHook
     {
         try
         {
-            var manager = new SteamAppsManager();
-            foreach (var app in manager.SteamApps)
+            var app = FindSteamApp();
+            if (app != null)
             {
-                if (!_applicationFolder.Contains(app.InstallDir))
-                    continue;
-
-                logger.SteamWriteLineAsync($"Found Steam Library Entry with Id {app.AppID}. Dropping {SteamAppId.FileName}.", logger.ColorSuccess);
+                logger.SteamWriteLineAsync($"Found Steam Library Entry with Id {app.AppID} ({app.InstallDir}). Dropping {SteamAppId.FileName}.", logger.ColorSuccess);
                 SteamAppId.WriteToDirectory(_applicationFolder, app.AppID);
                 return;
             }
@@ -85,6 +82,17 @@ public class SteamHook
         }
     }
 
+    /// <summary>
+    /// Finds the Steam app the current application belongs to.
+    /// </summary>
+    private SteamApp FindSteamApp()
+    {
+        var applicationFolder = Path.GetFullPath(_applicationFolder + @"\");
+        return new SteamAppsManager().SteamApps.FirstOrDefault(app =>
+            !string.IsNullOrWhiteSpace(app.InstallDirName) && // Matches every game if empty.
+            applicationFolder.StartsWith(Path.GetFullPath(app.InstallDir + @"\"), StringComparison.OrdinalIgnoreCase));
+    }
+
     private bool IsSteamRunningImpl()
     {
         _isSteamRunningHook.OriginalFunction();
@@ -95,17 +103,7 @@ public class SteamHook
     {
         //Check if API passes 0 for appid and obtain the ID from SteamAppsManager.
         if (appid == 0)
-        {
-            var manager = new SteamAppsManager();
-            foreach (var app in manager.SteamApps)
-            {
-                if (!_applicationFolder.Contains(app.InstallDir))
-                    continue;
-
-                appid = (uint)app.AppID;
-                break; // We found a valid app ID, so exit the loop.
-            }
-        }
+            appid = (uint)(FindSteamApp()?.AppID ?? 0);
 
         // Write the Steam AppID to a local file when correct ID is obtained, and proceed with the original function call.
         if (appid != 0)
