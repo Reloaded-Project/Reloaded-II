@@ -123,10 +123,12 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
 
     private void SetItems(List<PathTuple<TConfigType>> itemTuples)
     {
-        Collections.ModifyObservableCollection(Items, itemTuples);
+        Collections.ModifyObservableCollection(Items, itemTuples, out var itemsAdded, out _);
 
+        PathTuple<TConfigType>[] newItems;
         lock (_itemsLock)
         {
+            newItems = itemsAdded.Where(x => !ItemsByPath.ContainsKey(x.Path)).ToArray();
             ItemsByPath.Clear();
             ItemsByFolder.Clear();
             foreach (var item in Items)
@@ -135,6 +137,9 @@ public abstract class ConfigServiceBase<TConfigType> : ObservableObject where TC
                 ItemsByFolder[Path.GetDirectoryName(item.Path)] = item;
             }
         }
+
+        foreach (var item in newItems)
+            OnAddItem?.Invoke(item);
     }
 
     private void OnRename(object sender, RenamedEventArgs e)
