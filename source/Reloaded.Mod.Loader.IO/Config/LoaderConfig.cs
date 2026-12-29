@@ -163,6 +163,11 @@ public class LoaderConfig : ObservableObject, IConfig<LoaderConfig>
     /// </summary>
     public bool DisableDInput { get; set; }
 
+    /// <summary>
+    /// Version of Reloaded-II the user chose not to update to.
+    /// </summary>
+    public string IgnoredUpdateVersion { get; set; } = Empty;
+
     private string _launcherFolder;
 
     /* Some mods are universal :wink: */

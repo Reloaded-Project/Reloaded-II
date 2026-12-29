@@ -53,10 +53,10 @@ public static class ModValidationHelper
         object? ownerWindow)
     {
         var message = $"{description}\n{Resources.AppSelectionQuestion.Get()}";
-        bool loadAppPage = Actions.DisplayResourceMessageBoxOkCancel!(
+        bool? loadAppPage = Actions.DisplayResourceMessageBoxOkCancel!(
             title, message, Resources.Yes.Get(), Resources.No.Get());
 
-        if (loadAppPage)
+        if (loadAppPage == true)
         {
             var viewmodel = new EditModDialogViewModel(mod, applicationConfigService, modConfigService);
             viewmodel.Page = EditModPage.Special;

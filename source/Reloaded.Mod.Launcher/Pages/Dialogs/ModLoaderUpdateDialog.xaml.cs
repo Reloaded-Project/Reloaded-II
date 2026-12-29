@@ -22,5 +22,11 @@ public partial class ModLoaderUpdateDialog : ReloadedWindow
 
     private async void UpdateClick(object sender, RoutedEventArgs e) => await ViewModel.Update();
 
+    private async void IgnoreClick(object sender, RoutedEventArgs e)
+    {
+        Close();
+        await Lib.Update.IgnoreLoaderUpdateAsync(ViewModel.NewVersion);
+    }
+
     private void OpenHyperlink(object sender, System.Windows.Input.ExecutedRoutedEventArgs e) => ProcessExtensions.OpenFileWithDefaultProgram(e.Parameter.ToString()!);
 }

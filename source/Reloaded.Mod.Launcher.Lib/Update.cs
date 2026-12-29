@@ -82,12 +82,24 @@ public static class Update
 
             // Check for new version and, if available, perform full update and restart
             var result = await manager.CheckForUpdatesAsync();
-            if (result.CanUpdate)
+            if (result.CanUpdate && result.LastVersion!.ToString() != IoC.Get<LoaderConfig>().IgnoredUpdateVersion)
             {
                 Actions.SynchronizationContext.Send(_ =>
                 {
+                    if (result.LastVersion.Major >= 2 && releaseVersion.Major < 2)
+                    {
+                        var message = string.Format(Resources.UpdateLoaderMigrateMessage.Get(), result.LastVersion);
+                        var openReleases = Actions.DisplayResourceMessageBoxOkCancel(Resources.UpdateLoaderTitle.Get(), message, Resources.MessageBoxButtonOK.Get(), Resources.UpdateLoaderIgnore.Get());
+                        if (openReleases == true)
+                            ProcessExtensions.OpenFileWithDefaultProgram(Constants.GitRepositoryReleasesUrl);
+                        else if (openReleases == false)
+                            _ = IgnoreLoaderUpdateAsync(result.LastVersion.ToString());
+
+                        return;
+                    }
+
                     // ReSharper disable once AccessToDisposedClosure
-                    Actions.ShowModLoaderUpdateDialog(new ModLoaderUpdateDialogViewModel(manager, result.LastVersion!));
+                    Actions.ShowModLoaderUpdateDialog(new ModLoaderUpdateDialogViewModel(manager, result.LastVersion));
                 }, null);
             }
         }
@@ -106,6 +118,16 @@ public static class Update
                 });
             }, null);
         }
+    }
+
+    /// <summary>
+    /// Ignores a mod loader update until another version is released.
+    /// </summary>
+    public static async Task IgnoreLoaderUpdateAsync(string version)
+    {
+        var config = IoC.Get<LoaderConfig>();
+        config.IgnoredUpdateVersion = version;
+        await IConfig<LoaderConfig>.ToPathAsync(config, Paths.LoaderConfigPath);
     }
 
     /// <summary>

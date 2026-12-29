@@ -132,8 +132,8 @@ public static class Actions
     /// <param name="message">Name of resource containing message string.</param>
     /// <param name="ok">Name of resource containing string for ok button.</param>
     /// <param name="cancel">Name of resource containing string for cancel button.</param>
-    /// <returns>True if the dialog returned a positive ok result, else false.</returns>
-    public delegate bool DisplayResourceMessageBoxOkCancelDelegate(string title, string message, string ok, string cancel);
+    /// <returns>True if ok was pressed, false if cancel was pressed, null if the dialog was closed.</returns>
+    public delegate bool? DisplayResourceMessageBoxOkCancelDelegate(string title, string message, string ok, string cancel);
 
     public struct DisplayMessageBoxParams
     {

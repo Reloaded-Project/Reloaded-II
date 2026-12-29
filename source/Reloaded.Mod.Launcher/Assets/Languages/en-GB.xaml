@@ -775,4 +775,8 @@ For more info, refer to the tutorial. Don't forget to set correct Publish target
     <sys:String x:Key="RuntimeUpdateFailedTitle">Runtime Install Failed</sys:String>
     <sys:String x:Key="RuntimeUpdateFailedDescription">Update cancelled. A .NET runtime could not be installed.&#x0a;Install manually and try again:{0}</sys:String>
 
+    <!-- Update 1.32.1: Ignore Update & Migration to 2.X -->
+    <sys:String x:Key="UpdateLoaderIgnore">Ignore this Update</sys:String>
+    <sys:String x:Key="UpdateLoaderMigrateMessage">A new experience is here with Reloaded-II v{0}!&#x0a;See the releases page for how you can migrate.</sys:String>
+
 </ResourceDictionary>

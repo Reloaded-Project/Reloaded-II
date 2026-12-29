@@ -65,6 +65,8 @@
                 <ColumnDefinition Width="*"   />
                 <ColumnDefinition Width="{DynamicResource GridInterPanelMargin}" />
                 <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="{DynamicResource GridInterPanelMargin}" />
+                <ColumnDefinition Width="Auto"/>
             </Grid.ColumnDefinitions>
 
             <Button Grid.Column="0"
@@ -72,6 +74,10 @@
                     HorizontalAlignment="Stretch" Click="ViewChangelogClick"/>
 
             <Button Grid.Column="2"
+                    IsEnabled="{Binding CanStartUpdate}"
+                    Content="{DynamicResource UpdateLoaderIgnore}" Click="IgnoreClick"/>
+
+            <Button Grid.Column="4"
                     IsEnabled="{Binding CanStartUpdate}"
                     Content="{DynamicResource UpdateLoaderUpdate}" Click="UpdateClick"/>
         </Grid>

@@ -76,11 +76,13 @@ public static class LibraryBindings
         return result.HasValue && result.Value;
     }
 
-    private static bool DisplayResourceMessageBoxOkCancel(string title, string message, string ok, string cancel)
+    private static bool? DisplayResourceMessageBoxOkCancel(string title, string message, string ok, string cancel)
     {
         var wineDialog = new XamlResourceMessageBoxOkCancel(title, message, ok, cancel);
         wineDialog.MaxWidth = 680;
-        return ShowDialogAndGetResult(wineDialog);
+        wineDialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        wineDialog.ShowDialog();
+        return wineDialog.Result;
     }
     private static bool ShowModLoadSelectDialog(LoadModSelectDialogViewModel viewmodel)
     {
