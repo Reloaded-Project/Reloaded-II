@@ -86,10 +86,9 @@ public static class Update
             {
                 Actions.SynchronizationContext.Send(_ =>
                 {
-                    if (result.LastVersion.Major >= 2 && releaseVersion.Major < 2)
+                    if (Shared.Environment.IsWine && result.LastVersion.Major >= 2 && releaseVersion.Major < 2)
                     {
-                        var message = string.Format(Resources.UpdateLoaderMigrateMessage.Get(), result.LastVersion);
-                        var openReleases = Actions.DisplayResourceMessageBoxOkCancel(Resources.UpdateLoaderTitle.Get(), message, Resources.MessageBoxButtonOK.Get(), Resources.UpdateLoaderIgnore.Get());
+                        var openReleases = Actions.DisplayResourceMessageBoxOkCancel(Resources.UpdateLoaderTitle.Get(), Resources.UpdateLoaderMigrateMessage.Get(), Resources.UpdateLoaderUpdate.Get(), Resources.UpdateLoaderIgnore.Get());
                         if (openReleases == true)
                             ProcessExtensions.OpenFileWithDefaultProgram(Constants.GitRepositoryReleasesUrl);
                         else if (openReleases == false)
