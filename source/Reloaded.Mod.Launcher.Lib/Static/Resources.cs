@@ -260,8 +260,8 @@ public static class Resources
     public static IDictionaryResource<string> RuntimeUpdateFailedTitle { get; set; }
     public static IDictionaryResource<string> RuntimeUpdateFailedDescription { get; set; }
 
-    // Update 1.32.1: Ignore Update & Migration to 2.X
+    // Update 1.32.1: Ignore & Migration for Update
     public static IDictionaryResource<string> UpdateLoaderIgnore { get; set; }
     public static IDictionaryResource<string> UpdateLoaderMigrateMessage { get; set; }
-    public static IDictionaryResource<string> MessageBoxButtonOK { get; set; }
+    public static IDictionaryResource<string> UpdateLoaderUpdate { get; set; }
 }
