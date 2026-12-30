@@ -25,13 +25,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="DotNet.ReproducibleBuilds" Version="1.2.39" PrivateAssets="All" />
+    <PackageReference Include="DotNet.ReproducibleBuilds" Version="2.0.5" PrivateAssets="All" />
     <PackageReference Include="Sewer56.Update" Version="4.1.1" />
     <PackageReference Include="Sewer56.Update.Extractors.SevenZipSharp" Version="1.1.5" GeneratePathProperty="true" />
     <PackageReference Include="Sewer56.Update.Packaging" Version="3.0.2" />
     <PackageReference Include="Sewer56.Update.Resolvers.NuGet" Version="1.5.1" />
     <PackageReference Include="Sewer56.Update.Resolvers.GameBanana" Version="1.5.1" />
-    <PackageReference Include="System.Formats.Asn1" Version="10.0.0" />
+    <PackageReference Include="System.Formats.Asn1" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
@@ -39,7 +39,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="NuGet.Packaging" Version="6.11.2" />
+    <PackageReference Include="NuGet.Packaging" Version="6.14.4" />
     <None Include="..\..\LICENSE.md">
       <Pack>True</Pack>
       <PackagePath></PackagePath>
