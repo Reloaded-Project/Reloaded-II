@@ -42,6 +42,9 @@ public class CustomPackageSearchMetadata : IPackageSearchMetadata
     public Uri ReadmeUrl { get; }
 
     /// <inheritdoc />
+    public string ReadmeFileUrl { get; }
+
+    /// <inheritdoc />
     public Uri ReportAbuseUrl { get; set; }
 
     /// <inheritdoc />
@@ -52,6 +55,9 @@ public class CustomPackageSearchMetadata : IPackageSearchMetadata
 
     /// <inheritdoc />
     public string Owners { get; set; }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> OwnersList { get; }
 
     /// <inheritdoc />
     public bool RequireLicenseAcceptance { get; set; }

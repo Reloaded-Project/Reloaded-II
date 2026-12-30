@@ -22,14 +22,14 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="DotNet.ReproducibleBuilds" Version="1.2.39" PrivateAssets="All" />
+    <PackageReference Include="DotNet.ReproducibleBuilds" Version="2.0.5" PrivateAssets="All" />
     <PackageReference Include="AnyOf" Version="0.5.0.1" />
-    <PackageReference Include="LiteNetLib" Version="1.3.1" />
-    <PackageReference Include="Mapster" Version="7.3.0" />
+    <PackageReference Include="LiteNetLib" Version="1.3.5" />
+    <PackageReference Include="Mapster" Version="10.0.16" />
     <PackageReference Include="Equals.Fody" Version="4.0.2">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="9.0.11" />
+    <PackageReference Include="Microsoft.NET.ILLink.Tasks" Version="9.0.23" />
     <PackageReference Include="PropertyChanged.Fody" Version="4.1.0">
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
@@ -38,7 +38,7 @@
     <PackageReference Include="Reloaded.Messaging.Host.LiteNetLib" Version="2.0.2" />
     <PackageReference Include="Reloaded.Messaging.Serializer.MessagePack" Version="2.0.1" />
     <!-- to pin vuln in transitive dep -->
-    <PackageReference Include="MessagePack" Version="2.5.307" />
+    <PackageReference Include="MessagePack" Version="2.5.315" />
   </ItemGroup>
 	
   <ItemGroup>
