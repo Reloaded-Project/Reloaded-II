@@ -23,9 +23,9 @@ The result of this operation (all instances) will be returned as an array.
 (`OptionalDependencies` in `ModConfig.json`)
 
 Mods can also use the `OptionalDependencies` field instead of the `ModDependencies` field.  
-Doing so allows you to consume dependencies from the other package, but does not re-order the mod load order or give any warnings to the user.  
+Doing so allows you to consume dependencies from the other package, but does not give any warnings to the user if it is missing.  
 
-As such, you should call `GetController`/`MakeInterfaces` from the `OnModLoaderInitialized` event (called when all mods are loaded).
+If enabled, the other mod is loaded before yours. If both mods depend on each other, call `GetController`/`MakeInterfaces` from the `OnModLoaderInitialized` event (called when all mods are loaded).
 
 ```csharp
 IModLoader _loader;

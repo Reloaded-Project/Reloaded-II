@@ -39,4 +39,36 @@ public class ModConfigTest : IDisposable
         Assert.Equal(TestEnvironmoent.TestModConfigB, allMods[1]);
         Assert.Equal(TestEnvironmoent.TestModConfigC, allMods[2]);
     }
+
+    [Fact]
+    public void SortMods_LoadsOptionalDependencyFirst()
+    {
+        var consumer   = new ModConfig { ModId = "Consumer", OptionalDependencies = new[] { "Dependency", "NotInstalled" } };
+        var dependency = new ModConfig { ModId = "Dependency" };
+
+        var sorted = ModConfig.SortMods(new[] { consumer, dependency });
+        Assert.Equal(new[] { dependency, consumer }, sorted);
+    }
+
+    [Fact]
+    public void SortMods_OptionalDependencyDoesNotBreakRequiredOrder()
+    {
+        var baseMod = new ModConfig { ModId = "Base", OptionalDependencies = new[] { "Addon" } };
+        var library = new ModConfig { ModId = "Library", ModDependencies = new[] { "Base" } };
+        var addon   = new ModConfig { ModId = "Addon", ModDependencies = new[] { "Library" } };
+
+        var sorted = ModConfig.SortMods(new[] { baseMod, library, addon });
+        Assert.Equal(new[] { baseMod, library, addon }, sorted);
+    }
+
+    [Fact]
+    public void SortMods_OptionalDependencyLoopKeepsRequiredOrder()
+    {
+        var modC = new ModConfig { ModId = "C", OptionalDependencies = new[] { "A" } };
+        var modA = new ModConfig { ModId = "A", OptionalDependencies = new[] { "B" } };
+        var modB = new ModConfig { ModId = "B", ModDependencies = new[] { "C" } };
+
+        var sorted = ModConfig.SortMods(new[] { modC, modA, modB });
+        Assert.True(sorted.IndexOf(modC) < sorted.IndexOf(modB));
+    }
 }

@@ -352,7 +352,6 @@ public class ModConfig : ObservableObject, IConfig<ModConfig>, IModConfig
 
     /// <summary>
     /// Sorts a list of mods, taking into account individual dependencies between mods.
-    /// Note: Does not include optional dependencies.
     /// </summary>
     public static List<ModConfig> SortMods(IEnumerable<ModConfig> mods)
     {
@@ -365,6 +364,11 @@ public class ModConfig : ObservableObject, IConfig<ModConfig>, IModConfig
         var allMods = allModsDict.Values.ToArray();
         foreach (var node in allMods)
             PopulateNodeDependencies(node, allModsDict, null);
+
+        // Add optional dependencies last
+        var visited = new HashSet<Node<ModConfig>>();
+        foreach (var node in allMods)
+            PopulateNodeOptionalDependencies(node, allModsDict, visited);
 
         // Perform a depth first search so long a node is unvisited.
         Node<ModConfig> firstUnvisitedNode;
@@ -434,7 +438,7 @@ public class ModConfig : ObservableObject, IConfig<ModConfig>, IModConfig
     private static void PopulateNodeDependencies(Node<ModConfig> node, Dictionary<string, Node<ModConfig>> allModsDict, ModDependencySet dependencySet)
     {
         // Populates the dependencies for each node given a dictionary of all available mods.
-        node.Edges = new List<Node<ModConfig>>(allModsDict.Count);
+        node.Edges = new List<Node<ModConfig>>(node.Element.ModDependencies.Length);
         foreach (string dependencyId in node.Element.ModDependencies)
         {
             if (allModsDict.TryGetValue(dependencyId, out var dependency))
@@ -447,6 +451,40 @@ public class ModConfig : ObservableObject, IConfig<ModConfig>, IModConfig
                 dependencySet?.MissingConfigurations.Add(dependencyId);
             }
         }
+    }
+
+    private static void PopulateNodeOptionalDependencies(Node<ModConfig> node, Dictionary<string, Node<ModConfig>> allModsDict, HashSet<Node<ModConfig>> visited)
+    {
+        foreach (string dependencyId in node.Element.OptionalDependencies)
+        {
+            if (!allModsDict.TryGetValue(dependencyId, out var dependency))
+                continue;
+
+            // Skip if it would create a loop
+            visited.Clear();
+            if (!DependsOn(dependency, node, visited))
+                node.Edges.Add(dependency);
+        }
+    }
+
+    /// <summary>
+    /// Returns true if a mod depends on the target mod.
+    /// </summary>
+    private static bool DependsOn(Node<ModConfig> node, Node<ModConfig> target, HashSet<Node<ModConfig>> visited)
+    {
+        if (node == target)
+            return true;
+
+        if (!visited.Add(node))
+            return false;
+
+        foreach (var dependency in node.Edges)
+        {
+            if (DependsOn(dependency, target, visited))
+                return true;
+        }
+
+        return false;
     }
 
     private static Dictionary<string, Node<ModConfig>> PopulateNodeDictionary(IEnumerable<ModConfig> mods)
