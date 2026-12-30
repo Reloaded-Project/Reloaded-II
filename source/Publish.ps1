@@ -78,7 +78,7 @@ dotnet publish "$publisherProjectPath" -c Release -r win-x64 --self-contained fa
 dotnet publish "$communityProjectPath" -c Release -r win-x64 --self-contained false -o "$toolsPath" /p:PublishSingleFile=true
 
 # Build Installer
-dotnet publish "$installerProjectPath" -f net472 -o "$installerPublishDirectory"
+dotnet publish "$installerProjectPath" -f NET472 -o "$installerPublishDirectory"
 
 # Build Installer (Static/Linux)
 dotnet publish "$installerCliProjectPath" -f net9.0-windows -r win-x64 -o "$installerStaticPublishDirectory"
