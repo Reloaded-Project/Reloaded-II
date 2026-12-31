@@ -130,11 +130,35 @@
                                        Margin="{DynamicResource ListEntryItemMarginSmall}"
                                        Grid.Column="3"/>
                             <!-- " for mini utility buttons -->
-                            <TextBlock Text="Example"
-                                       VerticalAlignment="Center"
-                                       HorizontalAlignment="Center"
-                                       Margin="{DynamicResource ListEntryItemMarginSmall}"
-                                       Grid.Column="4"/>
+
+                            <Grid Grid.Column="4">
+                                
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                
+                                <!-- This button opens this row's mod configuration -->
+                                <Button Content="C" 
+                                        Click="ConfigInline"
+                                        HorizontalAlignment="Stretch"
+                                        Focusable="True"                                        
+                                        Grid.Column="0" />
+                                
+                                <Button Content="F" 
+                                        Command="{Binding OpenModFolderCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Focusable="True"
+                                        Grid.Column="1" />
+                                
+                                <Button Content="U" 
+                                        Command="{Binding OpenModFolderCommand}"
+                                        HorizontalAlignment="Stretch"
+                                        Focusable="True"
+                                        Grid.Column="2" />
+                            </Grid>
+
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>

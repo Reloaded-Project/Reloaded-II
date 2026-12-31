@@ -1,4 +1,3 @@
-using System.Linq;
 using Button = Sewer56.UI.Controller.Core.Enums.Button;
 
 namespace Reloaded.Mod.Launcher.Pages.BaseSubpages.ApplicationSubPages;
@@ -167,5 +166,14 @@ public partial class AppSummaryPage : ApplicationSubPage, IDisposable
             return;
 
         mod.Enabled = !mod.Enabled;
+    }
+
+    private void ConfigInline(object sender, RoutedEventArgs e)
+    {
+        ModEntry modEntry = sender.GetType().GetProperty("DataContext").GetValue(sender) as ModEntry;
+        if (modEntry != null) {
+            ViewModel.SelectedMod = modEntry;
+            ViewModel.ConfigureModCommand.Execute(null);
+        }
     }
 }
