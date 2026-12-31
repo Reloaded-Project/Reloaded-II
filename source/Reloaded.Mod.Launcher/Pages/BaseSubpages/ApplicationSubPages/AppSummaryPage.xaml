@@ -90,13 +90,17 @@
                 <ListView.ItemTemplate>
                     <DataTemplate>
                         <Grid>
+                            <!-- Grid Definition - assuming second column is * to ensure user reads full mod title -->
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
+                            <!--Elements for grid (in order of appearance)-->                            
                             
+                            <!--Checkbox for enabling/disabling mod --> 
                             <CheckBox IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" 
                                       IsEnabled="{Binding IsEditable}"
                                       Margin="{DynamicResource ListEntryItemMarginSmall}" 
@@ -107,24 +111,30 @@
                                       Grid.Column="0"
                                       Focusable="False"
                                       IsThreeState="False" />
-
+                            <!--Textblocks for mod name-->
                             <TextBlock Text="{Binding Tuple.Config.ModDisplayName, UpdateSourceTrigger=PropertyChanged}" 
                                        VerticalAlignment="Center" 
                                        HorizontalAlignment="Left" 
                                        Margin="{DynamicResource ListEntryItemMarginSmall}"
                                        Grid.Column="1"/>
-
+                            <!-- " for mod author -->
                             <TextBlock Text="{Binding Tuple.Config.ModAuthor, UpdateSourceTrigger=PropertyChanged}" 
                                        VerticalAlignment="Center" 
                                        HorizontalAlignment="Center" 
                                        Margin="{DynamicResource ListEntryItemMarginSmall}"
                                        Grid.Column="2"/>
-
+                            <!-- " for mod version -->
                             <TextBlock Text="{Binding Tuple.Config.ModVersion, UpdateSourceTrigger=PropertyChanged}" 
                                        VerticalAlignment="Center" 
                                        HorizontalAlignment="Center" 
                                        Margin="{DynamicResource ListEntryItemMarginSmall}"
                                        Grid.Column="3"/>
+                            <!-- " for mini utility buttons -->
+                            <TextBlock Text="Example"
+                                       VerticalAlignment="Center"
+                                       HorizontalAlignment="Center"
+                                       Margin="{DynamicResource ListEntryItemMarginSmall}"
+                                       Grid.Column="4"/>
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
