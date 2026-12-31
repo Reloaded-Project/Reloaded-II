@@ -1,3 +1,4 @@
+using NuGet.Protocol.Plugins;
 using Button = Sewer56.UI.Controller.Core.Enums.Button;
 
 namespace Reloaded.Mod.Launcher.Pages.BaseSubpages.ApplicationSubPages;
@@ -168,12 +169,28 @@ public partial class AppSummaryPage : ApplicationSubPage, IDisposable
         mod.Enabled = !mod.Enabled;
     }
 
-    private void ConfigInline(object sender, RoutedEventArgs e)
-    {
-        ModEntry modEntry = sender.GetType().GetProperty("DataContext").GetValue(sender) as ModEntry;
+    private void ConfigInline(object sender, RoutedEventArgs e) {
+
+        var senderType = sender.GetType();
+
+        var tag = senderType.GetProperty("Tag").GetValue(sender) as string;
+        ModEntry modEntry = senderType.GetProperty("DataContext").GetValue(sender) as ModEntry;
+
+
         if (modEntry != null) {
             ViewModel.SelectedMod = modEntry;
-            ViewModel.ConfigureModCommand.Execute(null);
+
+            switch (tag) {
+                case "EditButton":
+                    ViewModel.ConfigureModCommand.Execute(null);
+                    break;
+                case "FolderButton":
+                    ViewModel.OpenModFolderCommand.Execute(null);
+                    break;
+                case "UpdateButton":
+                    //TODO: learn how update popups work
+                    break;
+            }
         }
     }
 }

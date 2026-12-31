@@ -132,7 +132,11 @@
                             <!-- " for mini utility buttons -->
 
                             <Grid Grid.Column="4">
-                                
+
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="*"/>
+                                </Grid.RowDefinitions>
+
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="*"/>
@@ -140,23 +144,41 @@
                                 </Grid.ColumnDefinitions>
                                 
                                 <!-- This button opens this row's mod configuration -->
-                                <Button Content="C" 
+                                <Button
                                         Click="ConfigInline"
-                                        HorizontalAlignment="Stretch"
-                                        Focusable="True"                                        
-                                        Grid.Column="0" />
-                                
-                                <Button Content="F" 
-                                        Command="{Binding OpenModFolderCommand}"
-                                        HorizontalAlignment="Stretch"
+                                        Tag="EditButton"
                                         Focusable="True"
-                                        Grid.Column="1" />
-                                
-                                <Button Content="U" 
-                                        Command="{Binding OpenModFolderCommand}"
-                                        HorizontalAlignment="Stretch"
+                                        Padding="0"
+                                        Margin="0,0,5,0"
+                                        Width="35"
+                                        Height="35"
+                                        Grid.Column="0">
+                                    <Image Source="{DynamicResource IconEditInline}" ></Image>
+                                </Button>
+
+                                <Button Click="ConfigInline"
+                                        Tag="FolderButton"
+                                        Padding="0"
+                                        Margin="0,0,5,0"
+                                        Width="35"
+                                        Height="35"
                                         Focusable="True"
-                                        Grid.Column="2" />
+                                        Grid.Column="1">
+
+                                    <Image Source="{DynamicResource IconFolderInline}" ></Image>
+                                </Button>
+
+                                <Button
+                                        Click="ConfigInline"
+                                        Tag="UpdateButton"
+                                        Padding="0"
+                                        Margin="0,0,0,0"
+                                        Width="35"
+                                        Height="35"
+                                        Focusable="True"
+                                        Grid.Column="2">
+                                    <Image Source="{DynamicResource IconUpdateInline}" ></Image>
+                                </Button>
                             </Grid>
 
                         </Grid>
