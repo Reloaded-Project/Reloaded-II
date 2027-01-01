@@ -10,7 +10,7 @@ public class SteamHook
     public const string SteamAPI64 = "steam_api64.dll";
 
     public const string RestartAppIfNecessaryName = "SteamAPI_RestartAppIfNecessary";
-    public const string IsSteamRunningName        = "SteamAPI_IsSteamRunning";
+    public const string IsSteamRunningName = "SteamAPI_IsSteamRunning";
 
     /* Hook */
     private IHook<RestartAppIfNecessary> _restartAppIfNecessaryHook;  // Newer games
@@ -52,12 +52,12 @@ public class SteamHook
     private bool TryFindUnrealSteamApi(out string steamApiPath)
     {
         steamApiPath = null;
-        
+
         // Assuming consistent folder structure is used for Unreal Engine games
         var steamWorksPath = Path.Combine(_applicationFolder, @"..\..\..\Engine\Binaries\ThirdParty\SteamWorks");
         if (!Directory.Exists(steamWorksPath))
             return false;
-        
+
         steamApiPath = Directory.EnumerateFiles(steamWorksPath, "steam_api??.dll", SearchOption.AllDirectories).FirstOrDefault();
         return steamApiPath != null;
     }
@@ -87,10 +87,28 @@ public class SteamHook
     /// </summary>
     private SteamApp FindSteamApp()
     {
+        // Use backslash to distinguish when a folder name ends.
+        //
+        // For example, with Danganronpa V3:
+        //   Application: "C:\Steam\Danganronpa V3 Demo\bin\"
+        //   Full game:   "C:\Steam\Danganronpa V3\"
+        //   Demo:        "C:\Steam\Danganronpa V3 Demo\"
+        //
+        // Without the \ , we would have an issue, because there would be
+        // a collision. As `Danganronpa V3` is a substring of `Danganronpa V3 Demo`.
         var applicationFolder = Path.GetFullPath(_applicationFolder + @"\");
-        return new SteamAppsManager().SteamApps.FirstOrDefault(app =>
-            !string.IsNullOrWhiteSpace(app.InstallDirName) && // Matches every game if empty.
-            applicationFolder.StartsWith(Path.GetFullPath(app.InstallDir + @"\"), StringComparison.OrdinalIgnoreCase));
+        foreach (var app in new SteamAppsManager().SteamApps)
+        {
+            // Ignore if we got no install location.
+            if (string.IsNullOrWhiteSpace(app.InstallDirName))
+                continue;
+
+            var installFolder = Path.GetFullPath(app.InstallDir + @"\");
+            if (applicationFolder.StartsWith(installFolder, StringComparison.OrdinalIgnoreCase))
+                return app; // NTFS case insensitive on Windows; so assume insensitive.
+        }
+
+        return null;
     }
 
     private bool IsSteamRunningImpl()
