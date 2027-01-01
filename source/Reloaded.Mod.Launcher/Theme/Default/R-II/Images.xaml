@@ -16,6 +16,12 @@
     <ImageSource x:Key="IconMods">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconMods.png</ImageSource>
     <ImageSource x:Key="IconSearch">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconSearch.png</ImageSource>
     <ImageSource x:Key="IconSettings">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconSettings.png</ImageSource>
+
+    <!-- Inline Action Icons -->
+    <ImageSource x:Key="IconEditInline">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconEditInline.jpg</ImageSource>
+    <ImageSource x:Key="IconFolderInline">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconFolderInline.jpg</ImageSource>
+    <ImageSource x:Key="IconUpdateInline">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconUpdateInline.jpg</ImageSource>
+
     <ImageSource x:Key="IconSponsor">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconSponsor.png</ImageSource>
     <ImageSource x:Key="IconTwitter">pack://siteoforigin:,,,/Theme/Default/R-II/Images/IconTwitter.png</ImageSource>
     <ImageSource x:Key="ModPlaceholder">pack://siteoforigin:,,,/Theme/Default/R-II/Images/ModPlaceholder.png</ImageSource>
